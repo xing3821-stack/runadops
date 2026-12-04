@@ -340,6 +340,7 @@ async function loadAll(){
   });
   state=s;
   await loadMembers();
+  if(metaStatus===undefined){metaStatus=null;loadMetaStatus().then(render);}
   render();
 }
 async function loadMembers(){
@@ -665,8 +666,11 @@ function viewAccounts(){
     <div style="padding:4px 0 8px">${CTWA_SOP.map(([n,t,d])=>`<div class="mini"><div class="chk on" style="width:24px;height:24px;flex-shrink:0;border-radius:7px">${n}</div><div style="flex:1"><div class="nm">${esc(t)}</div><div class="sb" style="white-space:normal;line-height:1.55">${esc(d)}</div></div></div>`).join('')}</div>
   </details>`;
   const prereq=`<div class="section-note" style="border-left-color:var(--amber);margin-bottom:16px">⚠ <b>开投前提</b>:WhatsApp 号必须先绑定并验证到 FB 主页,Ads Manager 才会把 WhatsApp 显示为目的地(号只能从下拉选,不能手输)。下面每个账户把这些逐项打勾。</div>`;
+  const metaBanner=(metaStatus&&metaStatus.configured)
+    ? `<div class="section-note" style="border-left-color:var(--accent);display:flex;align-items:center;gap:12px;margin-bottom:16px"><div style="flex:1"><b>✓ Meta 已接入</b> —— 可在「投放项目」里一键建广告、点右边同步真实花费/结果(账户 ${esc(metaStatus.adAccountId||'')})。${metaStatus.capiReady?' CAPI 也已就绪。':''}</div><button class="btn" style="padding:7px 13px;white-space:nowrap" onclick="metaSync()">⟳ 同步 Meta 数据</button></div>`
+    : `<div class="section-note" style="border-left-color:var(--amber);margin-bottom:16px"><b>Meta 未接入</b> —— 现在是手工记录模式。要让控制台<b>真的建广告 / 自动拉数据</b>,得在服务器 <code>.env</code> 配上 <code>META_TOKEN</code>、<code>META_AD_ACCOUNT_ID</code> 等(照《拿 Meta Marketing API 权限》那份指南),重启后端即生效。</div>`;
 
-  if(!state.accounts.length) return note+rules+sop+prereq+emptyState('◈','还没有投放账户','把每个客户的 Meta 账户建一条,逐项确认 WhatsApp 验证、Pixel、CAPI、域名、支付、BM 授权 —— 全绿了再开投。','openForm(\'accounts\')','+ 新增账户');
+  if(!state.accounts.length) return note+metaBanner+rules+sop+prereq+emptyState('◈','还没有投放账户','把每个客户的 Meta 账户建一条,逐项确认 WhatsApp 验证、Pixel、CAPI、域名、支付、BM 授权 —— 全绿了再开投。','openForm(\'accounts\')','+ 新增账户');
 
   const list=state.accounts.map(a=>({a,r:acctReady(a)}));
   const ready=list.filter(x=>x.r.pct===100).length;
@@ -694,7 +698,7 @@ function viewAccounts(){
       <div class="brief-ints" style="margin-top:12px">${miss}</div>
     </div>`;
   }).join('');
-  return note+rules+sop+prereq+kpis+`<div class="briefs">${cards}</div>`;
+  return note+metaBanner+rules+sop+prereq+kpis+`<div class="briefs">${cards}</div>`;
 }
 
 /* ============ 每日数据 ============ */
@@ -926,6 +930,17 @@ function renderDetail(){
     extra+=`<div class="d-sec">逐屏发布清单 ${lp.done}/${lp.total}</div>
       <div class="progress" style="width:100%;margin:0 0 9px"><i style="width:${lp.pct}%;background:${lp.pct===100?'var(--accent)':'var(--amber)'}"></i></div>`;
     extra+=LAUNCH_STEPS.map(([k,l])=>`<label class="d-link" style="cursor:pointer"><span><input type="checkbox" ${item[k]?'checked':''} onclick="event.stopPropagation();toggleLaunchStep('${item.id}','${k}')" style="margin-right:9px;vertical-align:middle;accent-color:var(--accent)">${esc(l)}</span>${item[k]?'<span class="dl2" style="color:var(--accent-text)">✓</span>':''}</label>`).join('');
+    if(metaStatus&&metaStatus.configured){
+      if(item.metaCampaignId){
+        extra+=`<div class="d-sec">Meta 投放</div>
+          <div class="d-link" style="cursor:default"><span>已建到 Meta · ${esc(item.metaStatus||'PAUSED')}</span><span class="dl2">${esc(String(item.metaCampaignId).slice(0,16))}</span></div>
+          <div style="display:flex;gap:8px;margin-top:7px"><button class="btn" style="flex:1;padding:7px" onclick="metaSetRun('${item.id}',true)">▶ 投放中</button><button class="btn ghost" style="flex:1;padding:7px" onclick="metaSetRun('${item.id}',false)">⏸ 暂停</button></div>`;
+      }else{
+        extra+=`<div class="d-sec">Meta 投放</div>
+          <button class="btn" style="width:100%" onclick="metaPublish('${item.id}')">↗ 发布到 Meta(建为草稿)</button>
+          <div class="cell-sub" style="margin-top:5px">在 Meta 建好 campaign / adset / ad(暂停态),你到 Ads Manager 核对后再激活;不会误花钱。</div>`;
+      }
+    }
   }
   if(coll==='accounts'){
     const r=acctReady(item);
@@ -950,6 +965,49 @@ async function toggleLaunchStep(id,key){
   const data={...c}; delete data.id;
   renderDetail();
   await recUpdate(id,data);
+}
+
+/* ============ Meta Marketing API 接入(真·建广告 / 拉数据)============ */
+let metaStatus=undefined;   /* undefined=没查过, null=没接入/查失败, 对象=已查 */
+async function loadMetaStatus(){
+  try{const r=await fetch('/api/meta/status',{credentials:'same-origin'});metaStatus=r.ok?await r.json():null;}
+  catch(e){metaStatus=null;}
+}
+async function metaSync(){
+  toast('正在从 Meta 拉真实数据…');
+  try{
+    const r=await fetch('/api/meta/insights/sync',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+    const j=await r.json();
+    if(!r.ok){toast('同步失败:'+(j.error||('HTTP '+r.status)));return;}
+    toast('已同步 '+j.synced+' 条到每日数据'+(j.unmatched?(' · '+j.unmatched+' 条没匹配到项目'):''));
+    await loadAll();
+  }catch(e){toast('出错:'+e.message);}
+}
+async function metaPublish(id){
+  const c=state.campaigns.find(x=>x.id===id); if(!c)return;
+  const budget=prompt('日预算(数字,单位 '+CUR()+'):', c.dayBudget||c.budget||'20'); if(budget===null)return;
+  const countries=prompt('目标国家代码(逗号分隔,如 KE,TZ):','KE'); if(countries===null)return;
+  toast('正在到 Meta 建广告(建成暂停草稿)…');
+  try{
+    const r=await fetch('/api/meta/campaign',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({campaignRecordId:id,name:c.name,dailyBudget:Number(budget),countries:countries.split(/[,，]/).map(s=>s.trim()).filter(Boolean),headline:c.name})});
+    const j=await r.json();
+    if(!r.ok){toast('建广告失败:'+(j.error||('HTTP '+r.status)));return;}
+    toast('已在 Meta 建好(草稿/暂停)—— 去 Ads Manager 核对后再激活');
+    await loadAll(); refreshDetail();
+  }catch(e){toast('出错:'+e.message);}
+}
+async function metaSetRun(id,active){
+  const c=state.campaigns.find(x=>x.id===id); if(!c||!c.metaCampaignId)return;
+  if(active&&!confirm('确定在 Meta 把这条设为「投放中」?它会开始真实花钱。')) return;
+  toast(active?'正在激活…':'正在暂停…');
+  try{
+    for(const oid of [c.metaCampaignId,c.metaAdsetId,c.metaAdId].filter(Boolean)){
+      await fetch('/api/meta/setstatus',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({objectId:oid,active:!!active})});
+    }
+    c.metaStatus=active?'ACTIVE':'PAUSED'; const data={...c};delete data.id; await recUpdate(id,data);
+    toast(active?'已设为投放中':'已暂停'); refreshDetail();
+  }catch(e){toast('出错:'+e.message);}
 }
 function applySelection(){document.querySelectorAll('[data-rid]').forEach(el=>el.classList.remove('row-sel'));if(detail.id)document.querySelectorAll('[data-rid="'+detail.id+'"]').forEach(el=>el.classList.add('row-sel'));}
 function initTilt(){

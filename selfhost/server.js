@@ -292,6 +292,96 @@ route('POST', /^\/api\/ai\/brief$/, async (req, res, user) => {
   }
 });
 
+/* ---------- Meta Marketing API 对接 ---------- */
+function meta() {
+  try { return require('./meta.js'); }
+  catch (e) { const err = new Error('meta 模块加载失败:' + e.message); err.code = 'NO_META'; throw err; }
+}
+function metaErr(res, e) {
+  if (e.code === 'NO_META') return fail(res, 400, e.message);
+  if (e.code === 'BAD_ARG') return fail(res, 400, e.message);
+  return fail(res, 502, 'Meta 接口出错:' + e.message);
+}
+
+/* 接入状态(不含 token 本身),前端据此显示"已接入/未接入" */
+route('GET', /^\/api\/meta\/status$/, async (req, res) => {
+  try { ok(res, meta().status()); } catch (e) { metaErr(res, e); }
+});
+
+/* 建一条 CTWA 广告(全部以 PAUSED 建,等于草稿;真投放再去激活)
+ * body: {name,countries,dailyBudget,objective,optimizeLeads,message,primaryText,headline,imageHash, campaignRecordId?}
+ * 传了 campaignRecordId 就把返回的 Meta 各层 id 回写到那条投放项目记录上。 */
+route('POST', /^\/api\/meta\/campaign$/, async (req, res, user) => {
+  const body = await readBody(req);
+  let r;
+  try { r = await meta().createCtwaCampaign(body); } catch (e) { return metaErr(res, e); }
+  if (body.campaignRecordId) {
+    const [rows] = await pool.query("SELECT data FROM records WHERE id=? AND type='campaign'", [body.campaignRecordId]);
+    if (rows[0]) {
+      const d = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+      Object.assign(d, { metaCampaignId: r.campaignId, metaAdsetId: r.adsetId, metaAdId: r.adId, metaStatus: r.status });
+      await pool.query('UPDATE records SET data=CAST(? AS JSON), updated_by=? WHERE id=?',
+        [JSON.stringify(d), user.id, body.campaignRecordId]);
+    }
+  }
+  ok(res, r);
+});
+
+/* 暂停 / 恢复:body {objectId, active:true|false} */
+route('POST', /^\/api\/meta\/setstatus$/, async (req, res) => {
+  const { objectId, active } = await readBody(req);
+  if (!objectId) return fail(res, 400, '缺 objectId');
+  try { ok(res, await meta().setStatus(objectId, !!active)); } catch (e) { metaErr(res, e); }
+});
+
+/* 改日预算:body {adsetId, amount} */
+route('POST', /^\/api\/meta\/budget$/, async (req, res) => {
+  const { adsetId, amount } = await readBody(req);
+  if (!adsetId || !amount) return fail(res, 400, '缺 adsetId 或 amount');
+  try { ok(res, await meta().setDailyBudget(adsetId, amount)); } catch (e) { metaErr(res, e); }
+});
+
+/* 拉真实数据,写进「每日数据」。按 campaign 记录里的 metaCampaignId 匹配。
+ * body 可选 {since,until}(YYYY-MM-DD),默认近 7 天。同一天同项目的自动行会被覆盖更新,不重复。 */
+route('POST', /^\/api\/meta\/insights\/sync$/, async (req, res, user) => {
+  const body = await readBody(req).catch(() => ({}));
+  let rows;
+  try { rows = await meta().fetchInsights({ level: 'campaign', since: body.since, until: body.until }); }
+  catch (e) { return metaErr(res, e); }
+  // 建 Meta campaignId -> 本地 campaign 记录 id 的映射
+  const [camps] = await pool.query("SELECT id,data FROM records WHERE type='campaign'");
+  const map = {};
+  camps.forEach(c => { const d = typeof c.data === 'string' ? JSON.parse(c.data) : c.data; if (d.metaCampaignId) map[d.metaCampaignId] = c.id; });
+  const today = new Date().toISOString().slice(0, 10);
+  const [dailies] = await pool.query("SELECT id,data FROM records WHERE type='daily'");
+  let written = 0, skipped = 0;
+  for (const r of rows) {
+    const localId = map[r.campaignId];
+    if (!localId) { skipped++; continue; }
+    const payload = { campaignId: localId, date: today, spend: r.spend, conversions: r.leads, msgs: r.msgs, src: 'meta', note: 'Meta 自动同步' };
+    // 找同项目+同天+自动来源的既有行
+    const hit = dailies.find(x => { const d = typeof x.data === 'string' ? JSON.parse(x.data) : x.data; return d.campaignId === localId && d.date === today && d.src === 'meta'; });
+    if (hit) await pool.query('UPDATE records SET data=CAST(? AS JSON), updated_by=? WHERE id=?', [JSON.stringify(payload), user.id, hit.id]);
+    else await pool.query('INSERT INTO records (id,type,data,updated_by) VALUES (?,?,CAST(? AS JSON),?)', [uuid(), 'daily', JSON.stringify(payload), user.id]);
+    written++;
+  }
+  ok(res, { synced: written, unmatched: skipped, rows: rows.length, note: skipped ? '有 ' + skipped + ' 条 Meta 广告没在控制台里匹配到(该项目没回填 metaCampaignId)' : undefined });
+});
+
+/* CTWA 转化回传:body {ctwaClid | phone, event, value}
+ * 给了 phone 就从存下来的 waclick 记录里查 ctwa_clid */
+route('POST', /^\/api\/meta\/capi\/convert$/, async (req, res) => {
+  const body = await readBody(req);
+  let clid = body.ctwaClid;
+  if (!clid && body.phone) {
+    const [rows] = await pool.query("SELECT data FROM records WHERE type='waclick' ORDER BY updated_at DESC LIMIT 500");
+    for (const row of rows) { const d = typeof row.data === 'string' ? JSON.parse(row.data) : row.data; if (d.phone === String(body.phone)) { clid = d.ctwa_clid; break; } }
+  }
+  if (!clid) return fail(res, 404, '没找到 ctwa_clid(这个手机号不是从 CTWA 广告进来的,或还没收到过它的消息)');
+  try { ok(res, await meta().sendConversion({ ctwaClid: clid, event: body.event, value: body.value })); }
+  catch (e) { metaErr(res, e); }
+});
+
 /* ---------- 团队 ---------- */
 route('GET', /^\/api\/users$/, async (req, res) => {
   const [rows] = await pool.query('SELECT id,email,name,role,created_at FROM profiles ORDER BY created_at ASC');
@@ -369,6 +459,32 @@ function serveStatic(req, res, pathname) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
+
+  /* WhatsApp Cloud API webhook:抓首条消息里的 ctwa_clid(Meta 直接回调,
+     无 cookie、来源也不是本站,所以放在鉴权/来源校验之前单独处理) */
+  if (pathname === '/wa/webhook') {
+    const VERIFY = process.env.WA_VERIFY_TOKEN || '';
+    if (req.method === 'GET') {
+      if (VERIFY && url.searchParams.get('hub.verify_token') === VERIFY) {
+        res.writeHead(200); return res.end(url.searchParams.get('hub.challenge') || '');
+      }
+      res.writeHead(403); return res.end();
+    }
+    if (req.method === 'POST') {
+      try {
+        const j = await readBody(req);
+        const v = j && j.entry && j.entry[0] && j.entry[0].changes && j.entry[0].changes[0] && j.entry[0].changes[0].value;
+        const m = v && v.messages && v.messages[0];
+        const ref = m && m.referral;
+        if (ref && ref.ctwa_clid && m.from) {
+          await pool.query('INSERT INTO records (id,type,data,updated_by) VALUES (?,?,CAST(? AS JSON),?)',
+            [uuid(), 'waclick', JSON.stringify({ phone: m.from, ctwa_clid: ref.ctwa_clid, ad: ref.source_id || '', ts: Date.now() }), 'system']);
+        }
+      } catch (e) { /* 别因一条异常 payload 回 500,否则 Meta 会反复重试 */ }
+      res.writeHead(200); return res.end('ok');
+    }
+    res.writeHead(405); return res.end();
+  }
 
   if (!pathname.startsWith('/api')) {
     if (serveStatic(req, res, url.pathname)) return;

@@ -141,3 +141,63 @@ ai.js 15 项 + 浏览器端到端 16 项全过:没配 key 时明确报错、模�
 返回非 JSON 时报错、请求成形正确(模型/schema/max_tokens/提示词带上配置字段)、
 花费计算准确、按钮只在投放配置里出现、生成后自动填表、不点保存不写库、点保存才入库、
 全程无 JS 报错。**没有用真 key 调过真模型**,那一步由 `aicheck` 在你服务器上完成。
+
+---
+
+## Meta Marketing API 接入(真·建广告 / 拉数据)
+
+`meta.js` 给控制台加了真正操作 Meta 广告的能力:从「投放项目」一键建 CTWA 广告、
+暂停/恢复、改预算,并把真实花费/结果自动拉进「每日数据」;另有 CTWA 的 CAPI 回传。
+**只用 Node 内置模块,不装任何依赖。**
+
+### 配置(在 `/opt/runadops-api/.env` 里加,然后 `pm2 restart runadops-api`)
+
+```
+META_TOKEN=            # System User 不过期令牌(ads_management, ads_read, business_management)
+META_AD_ACCOUNT_ID=    # act_ 开头
+META_PAGE_ID=          # 公共主页 ID
+META_WABA_ID=          # WhatsApp Business Account ID(CTWA / CAPI 用)
+META_DATASET_ID=       # Events Manager 数据集 ID(CAPI 用)
+WA_VERIFY_TOKEN=       # 自己起的随机串(WhatsApp webhook 校验用)
+# META_API_VERSION=v25.0   # 可选
+```
+
+怎么拿这些值见《拿 Meta Marketing API 权限》那份指南。没配时控制台走手工记录模式,
+「投放中枢」顶部显示"Meta 未接入";配好重启后变"已接入",按钮出现。
+
+### 接口(都挂在 `/api/meta/*`,登录后可用)
+
+| 方法 | 路径 | 作用 |
+| --- | --- | --- |
+| GET | `/api/meta/status` | 接入状态(不含 token) |
+| POST | `/api/meta/campaign` | 建 CTWA 广告(campaign→adset→ad,**全部 PAUSED 草稿**);传 `campaignRecordId` 回写 meta id |
+| POST | `/api/meta/setstatus` | `{objectId,active}` 暂停/恢复 |
+| POST | `/api/meta/budget` | `{adsetId,amount}` 改日预算 |
+| POST | `/api/meta/insights/sync` | 拉真实数据写进每日数据(按 `metaCampaignId` 匹配项目) |
+| POST | `/api/meta/capi/convert` | `{ctwaClid 或 phone, event, value}` 回传转化 |
+
+### WhatsApp webhook(抓 ctwa_clid,给 CAPI 用)
+
+`/wa/webhook`(放在鉴权之前,Meta 直接回调)。要 nginx 把它转给后端,
+在 `runadops.com` 的 server 块里照 `/api/` 那段加一段:
+
+```
+location /wa/webhook { proxy_pass http://127.0.0.1:8788; proxy_set_header Host $host; }
+```
+
+Meta 开发者后台 → WhatsApp → Configuration:回调填 `https://runadops.com/wa/webhook`,
+Verify Token 填 `WA_VERIFY_TOKEN`,订阅 `messages`。之后从 CTWA 广告进来的首条消息,
+服务端会把 `ctwa_clid` 存成一条 `waclick` 记录;`/api/meta/capi/convert` 按手机号查它回传。
+
+### 安全默认
+
+- 建广告一律 **PAUSED**(草稿),要真投得人到 Ads Manager 或点控制台「投放中」手动激活 —— 不会因误点就花钱。
+- token 只放 `.env`(已在 `.gitignore`),绝不进代码、不进前端、不进 Git。
+
+### 验证情况
+
+用打桩的 `https.request`(不走真网络)跑 `meta.js` 22 项:Graph 路径/载荷正确(WhatsApp
+转化位置、预算按分、PAUSED、国家、token 在体内)、Insights 解析、CAPI 字段齐、事件名白名单
+拦截(`Lead` 被拒)、报错透传、未配置时拦截。控制台端用打桩接口跑 UI:接入横幅、同步按钮、
+发布到 Meta(带 campaignRecordId)、已建项目显示投放中/暂停、激活触发三层 setstatus,全过、零报错。
+**没有用真 token 调过真 Meta**——那一步等你把 `.env` 配好、在自己的广告户上先跑通一次。
