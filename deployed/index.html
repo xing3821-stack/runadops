@@ -580,7 +580,7 @@ function viewCampaigns(){
   if(!state.campaigns.length)return emptyState('▲','还没有投放项目','给某个客户新建一条投放,记好预算和已花费,随时掌握进度。','openForm(\'campaigns\')','+ 新增投放');
   const q=$('search').value.trim().toLowerCase();
   const list=q?state.campaigns.filter(c=>((c.name||'')+clientName(c.clientId)+(c.platform||'')+(c.goal||'')+(c.status||'')).toLowerCase().includes(q)):state.campaigns;
-  const body=list.map(c=>{const R=rollup(c);c={...c,spent:R.spent,conversions:R.conversions,revenue:R.revenue};const pct=c.budget>0?Math.min(100,Math.round(c.spent/c.budget*100)):0;return `<tr class="clk" data-rid="${c.id}" onclick="showDetail('campaigns','${c.id}')"><td><div class="cell-main">${esc(c.name)}</div><div class="cell-sub">${esc(clientName(c.clientId))}</div></td><td><span class="tag">${esc(c.platform||'—')}</span></td><td>${esc(c.goal||'—')}</td><td class="num">${fmt(c.budget)} ${CUR()}</td><td style="min-width:150px"><div class="num" style="font-weight:600">${fmt(c.spent)} ${CUR()} · ${pct}%</div><div class="cell-sub">${R.from}</div><div class="progress" style="width:100%;margin-top:5px"><i style="width:${pct}%;background:${pct>=90?'var(--red)':'var(--accent)'}"></i></div></td><td style="min-width:120px"><div class="num">${cpa(c)==null?'<span class="cell-sub">转化数未填</span>':'CPA '+fmt(Math.round(cpa(c)*100)/100)+' '+CUR()}</div><div style="margin-top:4px">${roas(c)==null?'':'<span class="pill '+roasClass(roas(c))+'">ROAS '+roasTxt(roas(c))+'</span>'}</div></td><td class="cell-sub">${esc(c.start||'')}${c.end?' → '+esc(c.end):''}</td><td><span class="pill ${pillClass(CAMP_STATUS,c.status)}">${esc(c.status||'—')}</span>${c.ownerId?`<div class="cell-sub">${esc(memberName(c.ownerId))}</div>`:''}</td></tr>`;}).join('');
+  const body=list.map(c=>{const R=rollup(c);c={...c,spent:R.spent,conversions:R.conversions,revenue:R.revenue};const pct=c.budget>0?Math.min(100,Math.round(c.spent/c.budget*100)):0;return `<tr class="clk" data-rid="${c.id}" onclick="showDetail('campaigns','${c.id}')"><td><div class="cell-main">${esc(c.name)}</div><div class="cell-sub">${esc(clientName(c.clientId))}</div></td><td><span class="tag">${esc(c.platform||'—')}</span></td><td>${esc(c.goal||'—')}</td><td class="num">${fmt(c.budget)} ${CUR()}</td><td style="min-width:150px"><div class="num" style="font-weight:600">${fmt(c.spent)} ${CUR()} · ${pct}%</div><div class="cell-sub">${R.from}</div><div class="progress" style="width:100%;margin-top:5px"><i style="width:${pct}%;background:${pct>=90?'var(--red)':'var(--accent)'}"></i></div></td><td style="min-width:120px"><div class="num">${cpa(c)==null?'<span class="cell-sub">转化数未填</span>':'CPA '+fmt(Math.round(cpa(c)*100)/100)+' '+CUR()}</div><div style="margin-top:4px">${roas(c)==null?'':'<span class="pill '+roasClass(roas(c))+'">ROAS '+roasTxt(roas(c))+'</span>'}</div></td><td class="cell-sub">${esc(c.start||'')}${c.end?' → '+esc(c.end):''}</td><td><span class="pill ${pillClass(CAMP_STATUS,c.status)}">${esc(c.status||'—')}</span>${c.ownerId?`<div class="cell-sub">${esc(memberName(c.ownerId))}</div>`:''}${(()=>{const ls=learnState(c);const lp=launchProgress(c);let x='';if(lp.done>0&&lp.done<lp.total)x+=`<div class="cell-sub">发布清单 ${lp.done}/${lp.total}</div>`;if(ls)x+=`<div style="margin-top:3px"><span class="pill ${ls.cls}" style="font-size:10px">${esc(ls.phase)}</span></div>`;return x;})()}</td></tr>`;}).join('');
   return `<div class="card"><div class="tbl-wrap"><table><thead><tr><th>项目</th><th>平台</th><th>目标</th><th>预算</th><th>已花费 / 进度</th><th>成本 / 回报</th><th>周期</th><th>状态</th></tr></thead><tbody>${body||`<tr><td colspan="8" class="empty">没有匹配「${esc(q)}」的投放</td></tr>`}</tbody></table></div></div>`;
 }
 function viewPayments(){
@@ -635,6 +635,23 @@ const CTWA_SOP=[
   ['8','消息模板','CTA 选「发送消息 Send Message」→ 消息模板 → 新建 → 填欢迎语(设成能触发 ManyChat/Wati 自动流的关键词)+ 问题 → 保存并完成。'],
   ['9','发布','右侧预览确认手机效果和欢迎语 → 发布 Publish。过审后开始出量;发布后 7 天别动。'],
 ];
+/* 每条 campaign 可勾的发布步骤(存进记录,带进度) */
+const LAUNCH_STEPS=[
+  ['ls1','目标选 互动/线索(别选流量)'],['ls2','日预算 + campaign Advantage+ 预算'],
+  ['ls3','转化位置→WhatsApp(已验证号)'],['ls4','优化目标选「线索」'],
+  ['ls5','受众大框 + Advantage+ 放量'],['ls6','版位 Advantage+ 自动'],
+  ['ls7','创意 + CTA 发送消息'],['ls8','消息模板:欢迎语 + 问题'],['ls9','预览 → 发布'],
+];
+function accountName(id){const a=(state.accounts||[]).find(x=>x.id===id);return a?a.name:'';}
+function launchProgress(c){const done=LAUNCH_STEPS.filter(([k])=>c[k]).length;return {done,total:LAUNCH_STEPS.length,pct:Math.round(done/LAUNCH_STEPS.length*100)};}
+/* 学习期:发布日期起算,7 天内别动,满 7 天可优化 */
+function learnState(c){
+  if(!c.launchDate) return null;
+  const days=Math.floor((Date.now()-new Date(c.launchDate).getTime())/DAY);
+  if(days<0) return {phase:'待发布',cls:'p-gray',lock:false};
+  if(days<7) return {phase:`学习期 ${days+1}/7 · 别动`,cls:'p-amber',lock:true,day:days+1};
+  return {phase:'学习期已过 · 可优化',cls:'p-green',lock:false};
+}
 function viewAccounts(){
   const note=`<div class="section-note"><b>投放中枢</b> —— 每个 Meta 账户发布前要齐的东西都在这盯着,全绿了再开投;下面是 CTWA 从 0 到发布的逐屏 SOP,照着走不漏步。核心原则:<b>走客户自己的广告户</b>,你只负责配置和操盘。</div>`;
   const rules=`<div class="prow adhub-rules" style="margin-bottom:16px">
@@ -690,11 +707,12 @@ function dailiesOf(cid){return state.dailies.filter(d=>d.campaignId===cid).sort(
 /* 项目的累计数：有按天记录就用汇总的，没有就回落到手填的那个数 */
 function rollup(c){
   const ds=dailiesOf(c.id);
-  if(!ds.length) return {spent:Number(c.spent)||0,conversions:Number(c.conversions)||0,revenue:Number(c.revenue)||0,from:'手填'};
+  if(!ds.length) return {spent:Number(c.spent)||0,conversions:Number(c.conversions)||0,revenue:Number(c.revenue)||0,msgs:Number(c.msgs)||0,from:'手填'};
   return {
     spent:ds.reduce((s,d)=>s+(Number(d.spend)||0),0),
     conversions:ds.reduce((s,d)=>s+(Number(d.conversions)||0),0),
     revenue:ds.reduce((s,d)=>s+(Number(d.revenue)||0),0),
+    msgs:ds.reduce((s,d)=>s+(Number(d.msgs)||0),0),
     from:ds.length+' 天汇总',
   };
 }
@@ -859,6 +877,7 @@ const DETAIL_SUB={clients:c=>esc(c.contact||''),campaigns:c=>esc(clientName(c.cl
 function fmtDetailVal(f,item){
   if(f.t==='clientSel')return esc(clientName(item[f.k]))||'—';
   if(f.t==='campaignSel')return item[f.k]?esc(campName(item[f.k])):'';
+  if(f.t==='accountSel')return item[f.k]?esc(accountName(item[f.k])):'';
   if(f.t==='creativeSel'){const c=state.creatives.find(x=>x.id===item[f.k]);return c?esc(c.name):'';}
   if(f.t==='memberSel')return item[f.k]?esc(memberName(item[f.k])):'';
   if(f.t==='checks'){const a=item[f.k]||[];return a.length?a.map(x=>`<span class="tag">${esc(x)}</span>`).join(''):'';}
@@ -888,6 +907,26 @@ function renderDetail(){
   if((coll==='campaigns'||coll==='payments')&&item.clientId){
     extra+=`<div class="d-sec">所属客户</div><div class="d-link" onclick="showDetail('clients','${item.clientId}')"><span>${esc(clientName(item.clientId))}</span><span class="dl2">查看 →</span></div>`;
   }
+  if(coll==='campaigns'){
+    const R=rollup(item);
+    if(item.accountId){const a=(state.accounts||[]).find(x=>x.id===item.accountId);
+      if(a){const rr=acctReady(a);const bad=['受限','已封'].includes(a.status);
+        extra+=`<div class="d-sec">投放账户</div><div class="d-link" onclick="showDetail('accounts','${a.id}')" style="${bad?'border-color:var(--red)':''}"><span>${esc(a.name)}</span><span class="dl2" style="${bad?'color:var(--red)':(rr.pct<100?'color:var(--amber)':'')}">${rr.pct}% 就绪 · ${esc(a.status||'')}</span></div>`;}
+    }
+    const ls=learnState(item);
+    if(ls){extra+=`<div class="d-sec">学习期</div><div style="padding:2px 2px 8px"><span class="pill ${ls.cls}">${esc(ls.phase)}</span>${ls.lock?'<div class="cell-sub" style="margin-top:6px">这期间改预算 / 受众 / 素材都会重置学习,尽量别动;加预算一次别超 20%。</div>':''}</div>`;}
+    const cpl=R.conversions>0?R.spent/R.conversions:null, cpm=R.msgs>0?R.spent/R.msgs:null;
+    if(R.msgs||R.conversions){
+      extra+=`<div class="d-sec">CTWA 成本</div><div style="display:flex;gap:10px;padding:2px 0 6px">
+        <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:9px 11px"><div class="cell-sub">单线索成本 CPL</div><div class="num" style="font-weight:680;font-size:15px">${cpl==null?'—':fmt(Math.round(cpl*100)/100)+' '+CUR()}</div><div class="cell-sub">${R.conversions||0} 线索</div></div>
+        <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:9px 11px"><div class="cell-sub">单对话成本</div><div class="num" style="font-weight:680;font-size:15px">${cpm==null?'—':fmt(Math.round(cpm*100)/100)+' '+CUR()}</div><div class="cell-sub">${R.msgs||0} 对话</div></div>
+      </div><div class="cell-sub" style="padding-bottom:4px">线索比对话贵是正常的 —— 线索更接近成交,所以优化目标选「线索」。</div>`;
+    }
+    const lp=launchProgress(item);
+    extra+=`<div class="d-sec">逐屏发布清单 ${lp.done}/${lp.total}</div>
+      <div class="progress" style="width:100%;margin:0 0 9px"><i style="width:${lp.pct}%;background:${lp.pct===100?'var(--accent)':'var(--amber)'}"></i></div>`;
+    extra+=LAUNCH_STEPS.map(([k,l])=>`<label class="d-link" style="cursor:pointer"><span><input type="checkbox" ${item[k]?'checked':''} onclick="event.stopPropagation();toggleLaunchStep('${item.id}','${k}')" style="margin-right:9px;vertical-align:middle;accent-color:var(--accent)">${esc(l)}</span>${item[k]?'<span class="dl2" style="color:var(--accent-text)">✓</span>':''}</label>`).join('');
+  }
   if(coll==='accounts'){
     const r=acctReady(item);
     extra+=`<div class="d-sec">发布就绪度 ${r.pct}% · ${r.done}/${r.total}</div>`;
@@ -905,6 +944,13 @@ function renderDetail(){
 function refreshDetail(){if(detail.id)renderDetail();}
 function closeDetail(){detail={coll:null,id:null};const d=document.getElementById('drawer');if(d)d.classList.remove('open');const s=document.getElementById('drawerScrim');if(s)s.classList.remove('show');applySelection();}
 function deleteFromDetail(){editing={coll:detail.coll,id:detail.id};deleteCurrent();}
+async function toggleLaunchStep(id,key){
+  const c=state.campaigns.find(x=>x.id===id); if(!c)return;
+  c[key]=!c[key];
+  const data={...c}; delete data.id;
+  renderDetail();
+  await recUpdate(id,data);
+}
 function applySelection(){document.querySelectorAll('[data-rid]').forEach(el=>el.classList.remove('row-sel'));if(detail.id)document.querySelectorAll('[data-rid="'+detail.id+'"]').forEach(el=>el.classList.add('row-sel'));}
 function initTilt(){
   document.querySelectorAll('.tilt').forEach(el=>{
@@ -924,13 +970,14 @@ const SCHEMAS={
     {k:'note',l:'备注',t:'textarea',full:1}
   ],
   campaigns:[
-    {k:'clientId',l:'所属客户',t:'clientSel',req:1,full:1},{k:'name',l:'项目名',t:'text',req:1,full:1},
+    {k:'clientId',l:'所属客户',t:'clientSel',req:1,full:1},{k:'accountId',l:'投放账户(投放中枢)',t:'accountSel',full:1},
+    {k:'name',l:'项目名',t:'text',req:1,full:1},
     {k:'platform',l:'平台',t:'select',opt:PLATFORMS},{k:'goal',l:'目标',t:'select',opt:GOALS},
     {k:'budget',l:'总预算 (U)',t:'number'},{k:'spent',l:'已花费 (U)',t:'number'},
     {k:'conversions',l:'转化数(成交/线索)',t:'number'},{k:'revenue',l:'转化价值 (U)',t:'number'},
     {k:'bridge',l:'中间页地址',t:'text',full:1},
     {k:'targetCpa',l:'目标 CPA (U,超了报警)',t:'number'},
-    {k:'start',l:'开始日期',t:'date'},{k:'end',l:'结束日期',t:'date'},
+    {k:'start',l:'开始日期',t:'date'},{k:'end',l:'结束日期',t:'date'},{k:'launchDate',l:'发布日期(算学习期)',t:'date'},
     {k:'status',l:'状态',t:'select',opt:CAMP_STATUS.map(x=>x[0])},{k:'ownerId',l:'操盘手',t:'memberSel'},
     {k:'note',l:'备注',t:'textarea',full:1}
   ],
@@ -944,7 +991,8 @@ const SCHEMAS={
   ],
   dailies:[
     {k:'campaignId',l:'投放项目',t:'campaignSel',req:1,full:1},{k:'creativeId',l:'素材(可不填)',t:'creativeSel',full:1},{k:'date',l:'日期',t:'date',req:1},
-    {k:'spend',l:'当天消耗 (U)',t:'number',req:1},{k:'conversions',l:'当天转化数',t:'number'},
+    {k:'spend',l:'当天消耗 (U)',t:'number',req:1},{k:'msgs',l:'发起对话数(CTWA)',t:'number'},
+    {k:'conversions',l:'当天转化/线索数',t:'number'},
     {k:'revenue',l:'当天转化价值 (U)',t:'number'},{k:'note',l:'备注(改了什么/发生了什么)',t:'textarea',full:1}
   ],
   payments:[
@@ -1008,6 +1056,7 @@ function renderField(f,item){
   else if(f.t==='creativeSel'){const opts=state.creatives.map(c=>`<option value="${c.id}" ${c.id===v?'selected':''}>${esc(c.name)}</option>`).join('');inner=`<select id="f_${f.k}"><option value="">—(不挂素材)</option>${opts}</select>`;}
   else if(f.t==='campaignSel'){const opts=state.campaigns.map(c=>`<option value="${c.id}" ${c.id===v?'selected':''}>${esc(c.name)}</option>`).join('');inner=`<select id="f_${f.k}">${state.campaigns.length?opts:'<option value="">先去「投放项目」建一条</option>'}</select>`;}
   else if(f.t==='clientSel'){const opts=state.clients.map(c=>`<option value="${c.id}" ${c.id===v?'selected':''}>${esc(c.name)}</option>`).join('');inner=`<select id="f_${f.k}">${state.clients.length?opts:'<option value="">先去「客户」里建一个客户</option>'}</select>`;}
+  else if(f.t==='accountSel'){const opts=(state.accounts||[]).map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(a.name)}${a.clientId?' ('+esc(clientName(a.clientId))+')':''}</option>`).join('');inner=`<select id="f_${f.k}"><option value="">—(不关联)</option>${state.accounts&&state.accounts.length?opts:''}</select>`;}
   else if(f.t==='checks'){const arr=Array.isArray(v)?v:[];inner=`<div class="chkrow" id="f_${f.k}">${f.opt.map(o=>`<label class="chkbox ${arr.includes(o)?'on':''}"><input type="checkbox" value="${o}" ${arr.includes(o)?'checked':''} onchange="this.parentElement.classList.toggle('on',this.checked)">${esc(o)}</label>`).join('')}</div>`;}
   else if(f.t==='bools'){inner=`<div class="chkrow">${f.opt.map(([key,lab])=>`<label class="chkbox ${item[key]?'on':''}"><input type="checkbox" id="f_${key}" ${item[key]?'checked':''} onchange="this.parentElement.classList.toggle('on',this.checked)">${esc(lab)}</label>`).join('')}</div>`;}
   return `<div class="field${full}"><label>${esc(f.l)}${f.req?' *':''}</label>${inner}</div>`;
@@ -1022,6 +1071,15 @@ async function saveForm(){
     else{const e=$('f_'+f.k);if(!e)continue;let val=e.value;if(f.t==='number')val=val===''?0:Number(val);data[f.k]=val;}
   }
   if((coll==='clients'||coll==='campaigns'||coll==='packages'||coll==='briefs')&&!data[SCHEMAS[coll][0].k]){toast('请填'+SCHEMAS[coll][0].l.split(' ')[0]);return;}
+  /* 发布门槛:标「进行中」时,关联账户得就绪、没受限/封号 */
+  if(coll==='campaigns'&&data.status==='进行中'&&data.accountId){
+    const a=(state.accounts||[]).find(x=>x.id===data.accountId);
+    if(a){
+      const r=acctReady(a);
+      if(['受限','已封'].includes(a.status)){ if(!confirm(`账户「${a.name}」当前状态是「${a.status}」,现在开投风险很大。确定仍标为进行中?`)) return; }
+      else if(r.pct<100){ const miss=r.miss.map(x=>x[1]).join('、'); if(!confirm(`账户「${a.name}」还差:${miss}。没就绪就开投容易白烧钱。确定仍标为进行中?`)) return; }
+    }
+  }
   if(id){const rec=state[coll].find(x=>x.id===id);Object.assign(rec,data);render();await recUpdate(id,data);}
   else{const newId=uid();state[coll].push({id:newId,...data});render();await recInsert(COLL_TYPE[coll],newId,data);}
   closeModal();toast(id?'已更新':'已添加');
