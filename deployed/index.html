@@ -143,6 +143,11 @@
   .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--surface3);border:1px solid var(--border2);color:var(--text);padding:11px 20px;border-radius:10px;font-size:13px;font-weight:550;opacity:0;transition:.25s;z-index:200;box-shadow:var(--shadow);pointer-events:none}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .section-note{font-size:12px;color:var(--muted2);margin-bottom:16px;line-height:1.6;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:9px;padding:12px 15px}
+  details.sop>summary{padding:14px 18px;cursor:pointer;font-size:13.5px;font-weight:650;list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
+  details.sop>summary::-webkit-details-marker{display:none}
+  details.sop>summary .tw{color:var(--accent-text);transition:transform .2s;display:inline-block}
+  details.sop:not([open])>summary .tw{transform:rotate(-90deg)}
+  .adhub-rules .section-note{height:100%}
   .pkgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
   .pkg{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;cursor:pointer;transition:.14s;position:relative}
   .pkg:hover{border-color:var(--border2);transform:translateY(-2px)}
@@ -162,6 +167,28 @@
   .brief-row .k{color:var(--muted2);flex-shrink:0;width:34px}
   .brief-row .v{color:#d4dae4}
   .brief-ints{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px}
+  .tilt{transition:transform .3s cubic-bezier(.16,1,.3,1);transform-style:preserve-3d;will-change:transform}
+  .drawer-scrim{position:fixed;inset:0;background:rgba(5,7,11,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:55}
+  .drawer-scrim.show{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100vh;width:400px;max-width:92vw;background:var(--surface);border-left:1px solid var(--border2);box-shadow:-14px 0 50px rgba(0,0,0,.5);transform:translateX(102%);transition:transform .34s cubic-bezier(.16,1,.3,1);z-index:60;display:flex;flex-direction:column}
+  .drawer.open{transform:translateX(0)}
+  .drawer-h{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:10px}
+  .drawer-b{padding:18px 20px;overflow:auto;flex:1}
+  .drawer-f{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:10px}
+  .d-row{margin:0 0 15px}
+  .d-row .dl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted2);margin-bottom:4px}
+  .d-row .dv{font-size:14px;color:#e8ecf3;white-space:pre-wrap;line-height:1.6}
+  .d-sec{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--accent-text);font-weight:650;margin:16px 0 8px;padding-top:14px;border-top:1px solid var(--border)}
+  .d-link{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 11px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;margin-bottom:6px;cursor:pointer;font-size:13px;transition:.14s}
+  .d-link:hover{border-color:var(--accent);background:var(--surface3)}
+  .d-link .dl2{color:var(--muted2);font-size:11.5px;white-space:nowrap}
+  .d-empty{font-size:12.5px;color:var(--muted2);padding:3px 2px 8px}
+  tr.row-sel{background:var(--accent-dim)!important;box-shadow:inset 3px 0 0 var(--accent)}
+  .brief.row-sel,.pkg.row-sel{border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent)}
+  .modal-h{position:relative}
+  .modal-h::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,var(--accent),transparent)}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @media(max-width:720px){.drawer{width:100%;max-width:100%}}
   @media(max-width:720px){
     .app{flex-direction:column}
     .sidebar{width:100%;height:auto;position:static}
@@ -217,24 +244,30 @@
   </main>
 </div>
 
+<div id="drawerScrim" class="drawer-scrim" onclick="closeDetail()"></div>
+<div id="drawer" class="drawer">
+  <div class="drawer-h" id="drawerH"></div>
+  <div class="drawer-b" id="drawerB"></div>
+  <div class="drawer-f" id="drawerF"></div>
+</div>
 <div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
   <div class="modal">
     <div class="modal-h"><h3 id="modalTitle">编辑</h3><button class="x" onclick="closeModal()">×</button></div>
     <div class="modal-b" id="modalBody"></div>
-    <div class="modal-f"><button class="del" id="delBtn" onclick="deleteCurrent()" style="display:none">删除</button><div class="spacer"></div><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn" onclick="saveForm()">保存</button></div>
+    <div class="modal-f"><button class="del" id="delBtn" onclick="deleteCurrent()" style="display:none">删除</button><button class="btn ghost" id="aiBtn" onclick="aiGenerate()" style="display:none">✨ AI 生成物料</button><span id="aiMsg" style="font-size:12px;color:var(--muted2);margin-left:10px;max-width:260px"></span><div class="spacer"></div><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn" onclick="saveForm()">保存</button></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="shim.js"></script>
 <script src="config.js"></script>
 <script>
 /* ============ config / supabase ============ */
 const CFG=window.CONFIG||{};
 let supa=null, user=null, profile=null, rtChannel=null;
-const COLL_TYPE={clients:'client',campaigns:'campaign',payments:'payment',packages:'package',briefs:'brief'};
-const TYPE_COLL={client:'clients',campaign:'campaigns',payment:'payments',package:'packages',brief:'briefs'};
-let state={clients:[],campaigns:[],payments:[],packages:[],briefs:[],members:[],settings:{cur:'U'}};
+const COLL_TYPE={clients:'client',campaigns:'campaign',payments:'payment',packages:'package',briefs:'brief',dailies:'daily',creatives:'creative',accounts:'account'};
+const TYPE_COLL={client:'clients',campaign:'campaigns',payment:'payments',package:'packages',brief:'briefs',daily:'dailies',creative:'creatives',account:'accounts'};
+let state={clients:[],campaigns:[],payments:[],packages:[],briefs:[],dailies:[],creatives:[],accounts:[],members:[],settings:{cur:'U'}};
 function uid(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():(Date.now().toString(36)+Math.random().toString(36).slice(2,10));}
 const CUR=()=>state.settings.cur||'U';
 function $(id){return document.getElementById(id);}
@@ -298,9 +331,9 @@ function isAdmin(){return profile&&(profile.role==='owner'||profile.role==='admi
 
 /* ============ data layer ============ */
 async function loadAll(){
-  const {data,error}=await supa.from('records').select('*');
+  let data=[],error=null,_from=0;for(;;){const _r=await supa.from('records').select('*').range(_from,_from+999);if(_r.error){error=_r.error;break;}const _p=_r.data||[];data=data.concat(_p);if(_p.length<1000)break;_from+=1000;}
   if(error){toast('加载失败:'+error.message);return;}
-  const s={clients:[],campaigns:[],payments:[],packages:[],briefs:[],members:state.members||[],settings:{cur:'U'}};
+  const s={clients:[],campaigns:[],payments:[],packages:[],briefs:[],dailies:[],creatives:[],accounts:[],members:state.members||[],settings:{cur:'U'}};
   (data||[]).forEach(r=>{
     if(r.type==='settings'){s.settings={...s.settings,...(r.data||{})};}
     else{const c=TYPE_COLL[r.type]; if(c)s[c].push({id:r.id,...(r.data||{})});}
@@ -329,56 +362,191 @@ const TABS=[
   {id:'overview',name:'概览',ic:'◉'},
   {id:'clients',name:'客户',ic:'◆',coll:'clients'},
   {id:'briefs',name:'投放配置',ic:'✦',coll:'briefs'},
+  {id:'accounts',name:'投放中枢',ic:'◈',coll:'accounts'},
   {id:'campaigns',name:'投放项目',ic:'▲',coll:'campaigns'},
+  {id:'creatives',name:'素材库',ic:'✎',coll:'creatives'},
+  {id:'dailies',name:'每日数据',ic:'◷',coll:'dailies'},
   {id:'payments',name:'收款',ic:'$',coll:'payments'},
   {id:'packages',name:'套餐报价',ic:'≡',coll:'packages'},
   {id:'team',name:'团队',ic:'◐'}
 ];
 let current='overview';
 const VERTICALS=['SEO','独立站/网购','盲盒','其他'];
-const PLATFORMS=['Facebook','Instagram','TikTok','Google'];
+const PLATFORMS=['Facebook','Instagram','TikTok','小红书','Google','YouTube','Snapchat','Kwai','X (Twitter)','WhatsApp'];
 const C_STATUS=[['洽谈中','p-blue'],['在投','p-green'],['暂停','p-amber'],['结束','p-gray']];
 const CAMP_STATUS=[['进行中','p-green'],['暂停','p-amber'],['完成','p-gray']];
 const PAY_STATUS=[['待收','p-amber'],['已收','p-green']];
 const GOALS=['引流','转化/下单','获客留资','App下载','涨粉','其他'];
 const PAY_TYPES=['服务费','广告预充','建站费','其他'];
-const BILLINGS=['月费','一次性','按广告花费%'];
+const BILLINGS=['周期套餐','月费','一次性','按广告花费%'];
+const PKG_PERIODS=['7 天','14 天','30 天','1 个月','3 个月','6 个月','一次性'];
 const OBJECTIVES=['线索 Leads','转化 Conversions','消息 Messages','流量 Traffic','App 安装','涨粉 Engagement'];
 const CHANNELS=['CTWA (WhatsApp)','落地页 Landing','IG + ManyChat','Google 搜索','多渠道'];
 const BRIEF_STATUS=[['草稿','p-gray'],['在投','p-green'],['暂停','p-amber']];
+const OPT_GOALS=['线索 Leads(推荐·CPL 低约 24%)','对话 Conversations','购买 Purchase','流量 Traffic'];
+const PLACEMENTS=['Advantage+ 自动版位(推荐)','手动版位'];
+const BUDGET_TYPES=['日预算(推荐起步)','总预算'];
+/* 账号健康状态(并入台账):受限/已封/待验证 会进概览预警 */
+const ACCT_STATUS=[['正常','p-green'],['待验证','p-amber'],['受限','p-amber'],['已封','p-red'],['已停用','p-gray']];
+const ACCOUNT_OWNERS=['客户自有','我方持有'];
+/* 发布前就绪项:key + 卡片上的短标签 */
+const ACCT_PREP=[['waVerified','WA 连主页并验证'],['waba','WABA 验证'],['pixel','Pixel'],['capi','CAPI 回传'],['domain','域名验证'],['pay','支付方式'],['bmAuth','BM 授权']];
 function pillClass(map,v){const f=map.find(x=>x[0]===v);return f?f[1]:'p-gray';}
 function fmt(n){n=Number(n)||0;return n.toLocaleString('en-US');}
+/* 单次成交成本:花出去的钱 ÷ 拿到的转化数 */
+function cpa(c){const sp=Number(c.spent)||0,cv=Number(c.conversions)||0;return cv>0?sp/cv:null;}
+/* 回报倍数:转化价值 ÷ 花出去的钱 */
+function roas(c){const sp=Number(c.spent)||0,rv=Number(c.revenue)||0;return sp>0&&rv>0?rv/sp:null;}
+/* 3 以上算好,1.5 以下该关掉 —— 和投放标准里的那条线一致 */
+function roasClass(r){return r==null?'':(r>=3?'p-green':(r<1.5?'p-red':'p-amber'));}
+function roasTxt(r){return r==null?'—':(Math.round(r*100)/100)+'x';}
 function clientName(id){const c=state.clients.find(x=>x.id===id);return c?c.name:'—';}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
 
 function renderNav(){
   $('nav').innerHTML=TABS.map(t=>{
-    const ct=t.coll?`<span class="ct">${(state[t.coll]||[]).length}</span>`:(t.id==='team'?`<span class="ct">${(state.members||[]).length}</span>`:'');
+    let ct=t.coll?`<span class="ct">${(state[t.coll]||[]).length}</span>`:(t.id==='team'?`<span class="ct">${(state.members||[]).length}</span>`:'');
+    if(t.id==='overview'){const n=(typeof alerts==='function')?alerts().length:0;ct=n?`<span class="ct" style="background:var(--red-dim);color:var(--red)">${n}</span>`:'';}
     return `<button class="${current===t.id?'active':''}" onclick="go('${t.id}')"><span class="ic">${t.ic}</span>${t.name}${ct}</button>`;
   }).join('');
 }
-function go(id){current=id;$('search').value='';render();}
+function go(id){current=id;$('search').value='';closeDetail();render();}
 
 function render(){
-  ['clients','campaigns','payments','packages','briefs','members'].forEach(k=>{if(!Array.isArray(state[k]))state[k]=[];});
+  ['clients','campaigns','payments','packages','briefs','dailies','creatives','accounts','members'].forEach(k=>{if(!Array.isArray(state[k]))state[k]=[];});
   renderNav();
-  const titles={overview:['概览','生意全局一眼看清'],clients:['客户','管好每一个接单客户'],briefs:['投放配置','每个项目的目标/受众/兴趣词/节奏/文案,一处配好'],campaigns:['投放项目','盯住每条广告的预算与进度'],payments:['收款','该收的钱别漏'],packages:['套餐报价','你对外的服务菜单'],team:['团队','谁能登录、各自什么角色']};
+  const titles={overview:['概览','生意全局一眼看清'],clients:['客户','管好每一个接单客户'],briefs:['投放配置','每个项目的目标/受众/兴趣词/节奏/文案,一处配好'],accounts:['投放中枢','Meta 账户就绪度 + CTWA 逐屏发布 SOP,全绿再开投'],campaigns:['投放项目','盯住每条广告的预算与进度'],dailies:['每日数据','按天记消耗和转化 —— 趋势、周环比、月报都靠它'],creatives:['素材库','跑过哪些素材、哪条还在赚钱、哪条该换了'],payments:['收款','该收的钱别漏'],packages:['套餐报价','你对外的服务菜单'],team:['团队','谁能登录、各自什么角色']};
   $('pageTitle').textContent=titles[current][0];
   $('pageSub').textContent=titles[current][1];
-  $('search').style.display=current==='clients'?'block':'none';
+  $('search').style.display=['clients','briefs','campaigns','payments'].includes(current)?'block':'none';
+  $('search').placeholder=({clients:'搜索客户…',briefs:'搜索配置…',campaigns:'搜索投放…',payments:'搜索收款…'})[current]||'搜索…';
   $('addBtn').style.display=(current==='overview'||current==='team')?'none':'inline-flex';
-  const addLabels={clients:'+ 新增客户',briefs:'+ 新增配置',campaigns:'+ 新增投放',payments:'+ 记一笔收款',packages:'+ 新增套餐'};
+  const addLabels={clients:'+ 新增客户',briefs:'+ 新增配置',accounts:'+ 新增账户',campaigns:'+ 新增投放',payments:'+ 记一笔收款',packages:'+ 新增套餐',dailies:'+ 记一天数据',creatives:'+ 新增素材'};
   $('addBtn').textContent=addLabels[current]||'+ 新增';
   const el=$('content');
-  const V={overview:viewOverview,clients:viewClients,briefs:viewBriefs,campaigns:viewCampaigns,payments:viewPayments,packages:viewPackages,team:viewTeam};
+  const V={overview:viewOverview,clients:viewClients,briefs:viewBriefs,accounts:viewAccounts,campaigns:viewCampaigns,dailies:viewDailies,creatives:viewCreatives,payments:viewPayments,packages:viewPackages,team:viewTeam};
   el.innerHTML=(V[current]||viewOverview)();
+  el.style.animation='none';void el.offsetWidth;el.style.animation='fadeUp .28s ease';
+  applySelection();
+  initTilt();
+  refreshDetail();
 }
 
 /* ============ views ============ */
+
+/* ============ 预警 ============ */
+/* 每条:{level:'red'|'amber', tag, text, go} —— go 是点了跳去哪 */
+function alerts(){
+  const out=[], today=Date.now();
+  const run=state.campaigns.filter(c=>c.status==='进行中');
+
+  run.forEach(c=>{
+    const _mark=out.length;   /* 这条项目产生的预警从这里开始，循环末尾统一打上负责人 */
+    const ds=dailiesOf(c.id);
+    const R=rollup(c);
+
+    /* 断更:最近两天一条都没记。没数据等于看不见,排第一 */
+    const recent=ds.filter(d=>d.date>=dstr(today-1*DAY));
+    if(ds.length && !recent.length){
+      const last=ds[ds.length-1].date;
+      const gap=Math.round((today-new Date(last).getTime())/DAY);
+      out.push({level:gap>=3?'red':'amber',tag:'断更',
+        text:`${c.name} 已经 ${gap} 天没记数据(最后一笔 ${last})`,go:"go('dailies')"});
+    }
+    if(!ds.length){
+      out.push({level:'amber',tag:'断更',text:`${c.name} 在投但一天数据都没记`,go:"go('dailies')"});
+    }
+
+    /* 超支:预算快见底 */
+    const bud=Number(c.budget)||0;
+    if(bud>0 && R.spent>=bud*0.9){
+      const pct=Math.round(R.spent/bud*100);
+      out.push({level:pct>=100?'red':'amber',tag:'超支',
+        text:`${c.name} 已花 ${fmt(Math.round(R.spent))} / ${fmt(bud)} ${CUR()}(${pct}%)`,
+        go:`openForm('campaigns','${c.id}')`});
+    }
+
+    /* 近 7 天的表现:亏损 / CPA 超标 */
+    const w=ds.filter(d=>d.date>=dstr(today-6*DAY));
+    const wSpend=w.reduce((s,d)=>s+(Number(d.spend)||0),0);
+    const wConv=w.reduce((s,d)=>s+(Number(d.conversions)||0),0);
+    const wRev=w.reduce((s,d)=>s+(Number(d.revenue)||0),0);
+    if(wSpend>0 && wRev>0 && wRev/wSpend<1.5){
+      out.push({level:'red',tag:'亏损',
+        text:`${c.name} 近 7 天 ROAS ${roasTxt(wRev/wSpend)},低于 1.5 —— 按投放标准该关掉`,
+        go:`openForm('campaigns','${c.id}')`});
+    }
+    const tgt=Number(c.targetCpa)||0;
+    if(tgt>0 && wConv>0){
+      const cur=wSpend/wConv;
+      if(cur>tgt){
+        out.push({level:cur>tgt*1.5?'red':'amber',tag:'超标',
+          text:`${c.name} 近 7 天 CPA ${fmt(Math.round(cur*100)/100)},目标 ${fmt(tgt)} ${CUR()}`,
+          go:`openForm('campaigns','${c.id}')`});
+      }
+    }
+
+    /* 过期:到点了还在投 */
+    if(c.end && c.end<dstr(today)){
+      out.push({level:'amber',tag:'过期',
+        text:`${c.name} 结束日期 ${c.end} 已过,状态还是「进行中」`,
+        go:`openForm('campaigns','${c.id}')`});
+    }
+    for(let i=_mark;i<out.length;i++) out[i].who=c.ownerId||'';
+  });
+
+  /* 账号状态:封了、受限、迟迟没验证 —— 直接影响能不能投,排前面 */
+  state.accounts.forEach(a=>{
+    if(a.status==='已封'){
+      out.push({level:'red',tag:'账号',text:`${clientName(a.clientId)} 的账户 ${a.name||''} 已封`,go:`showDetail('accounts','${a.id}')`});
+    }else if(a.status==='受限'){
+      out.push({level:'red',tag:'账号',text:`${clientName(a.clientId)} 的账户 ${a.name||''} 受限中`,go:`showDetail('accounts','${a.id}')`});
+    }else if(a.status==='待验证'){
+      out.push({level:'amber',tag:'账号',text:`${clientName(a.clientId)} 的账户 ${a.name||''} 还没验证通过`,go:`showDetail('accounts','${a.id}')`});
+    }
+  });
+
+  /* 逾期未收 */
+  state.payments.filter(p=>p.status==='待收').forEach(p=>{
+    if(!p.date) return;
+    const days=Math.round((today-new Date(p.date).getTime())/DAY);
+    if(days>=30){
+      out.push({level:days>=60?'red':'amber',tag:'逾期',
+        text:`${clientName(p.clientId)} 一笔 ${fmt(p.amount)} ${CUR()} 待收已 ${days} 天`,
+        go:`openForm('payments','${p.id}')`});
+    }
+  });
+
+  return out.sort((a,b)=>(a.level==='red'?0:1)-(b.level==='red'?0:1));
+}
+let alertMine=false;   /* 预警面板:只看我负责的 */
+function toggleAlertMine(){alertMine=!alertMine;render();}
+function alertPanel(){
+  const all=alerts();
+  const me=user&&user.id;
+  const mine=all.filter(x=>x.who&&x.who===me);
+  const a=alertMine?mine:all;
+  if(!all.length) return `<div class="section-note" style="border-left-color:var(--accent)">✓ 没有预警。在投项目都在记数、没超支、ROAS 和 CPA 都在线内。</div>`;
+  const red=a.filter(x=>x.level==='red').length;
+  const rows=a.length?a.map(x=>`<div class="mini" onclick="${x.go}" style="cursor:pointer">
+      <span class="pill ${x.level==='red'?'p-red':'p-amber'}">${x.tag}</span>
+      <div style="flex:1">${esc(x.text)}</div>
+      <div class="cell-sub">${x.who?esc(memberName(x.who)):'未指定'} · 去处理 →</div></div>`).join('')
+    :`<div class="empty" style="padding:24px">你负责的项目没有待处理的。</div>`;
+  const btn=`<button class="btn ghost" style="padding:5px 11px;font-size:12px" onclick="toggleAlertMine()">${alertMine?'看全部 ('+all.length+')':'只看我的 ('+mine.length+')'}</button>`;
+  return `<div class="panel" style="margin-bottom:16px;border-color:${red?'var(--red)':'var(--amber)'}">
+    <div class="panel-h"><h3>⚠ ${alertMine?'我负责的':'需要处理'} ${a.length} 条${red?` · 其中 ${red} 条紧急`:''}</h3>
+      <div class="spacer"></div>${btn}</div>
+    <div class="panel-b">${rows}</div></div>`;
+}
+
 function viewOverview(){
   const cl=state.clients, activeC=cl.filter(c=>c.status==='在投').length, leads=cl.filter(c=>c.status==='洽谈中').length;
   const run=state.campaigns.filter(c=>c.status==='进行中');
-  const mgBudget=run.reduce((s,c)=>s+(Number(c.budget)||0),0), mgSpent=run.reduce((s,c)=>s+(Number(c.spent)||0),0);
+  const runR=run.map(c=>rollup(c));
+  const mgBudget=run.reduce((s,c)=>s+(Number(c.budget)||0),0), mgSpent=runR.reduce((s,r)=>s+r.spent,0);
+  const mgConv=runR.reduce((s,r)=>s+r.conversions,0), mgRev=runR.reduce((s,r)=>s+r.revenue,0);
+  const mgCpa=mgConv>0?mgSpent/mgConv:null, mgRoas=(mgSpent>0&&mgRev>0)?mgRev/mgSpent:null;
   const received=state.payments.filter(p=>p.status==='已收').reduce((s,p)=>s+(Number(p.amount)||0),0);
   const pending=state.payments.filter(p=>p.status==='待收').reduce((s,p)=>s+(Number(p.amount)||0),0);
   const recvFee=state.payments.filter(p=>p.status==='已收'&&p.type==='服务费').reduce((s,p)=>s+(Number(p.amount)||0),0);
@@ -386,13 +554,15 @@ function viewOverview(){
     <div class="kpi"><div class="bar"></div><div class="lbl">◆ 客户</div><div class="val">${cl.length}</div><div class="meta">在投 ${activeC} · 洽谈中 ${leads}</div></div>
     <div class="kpi blue"><div class="bar"></div><div class="lbl">▲ 在投项目</div><div class="val">${run.length}</div><div class="meta">管理预算 ${fmt(mgBudget)} ${CUR()}</div></div>
     <div class="kpi"><div class="bar"></div><div class="lbl">◷ 广告已花费</div><div class="val">${fmt(mgSpent)}<small>${CUR()}</small></div><div class="meta">进行中项目累计</div></div>
+    <div class="kpi ${mgRoas==null?'':(mgRoas>=3?'':(mgRoas<1.5?'amber':'blue'))}"><div class="bar"></div><div class="lbl">↗ 整体 ROAS</div><div class="val">${mgRoas==null?'—':roasTxt(mgRoas)}</div><div class="meta">${mgRev>0?'转化价值 '+fmt(mgRev)+' '+CUR():'填了转化价值才算得出'}</div></div>
+    <div class="kpi blue"><div class="bar"></div><div class="lbl">◎ 平均 CPA</div><div class="val">${mgCpa==null?'—':fmt(Math.round(mgCpa*100)/100)}<small>${mgCpa==null?'':CUR()}</small></div><div class="meta">${mgConv>0?'共 '+fmt(mgConv)+' 个转化':'填了转化数才算得出'}</div></div>
     <div class="kpi"><div class="bar"></div><div class="lbl">✓ 已收款</div><div class="val">${fmt(received)}<small>${CUR()}</small></div><div class="meta">其中服务费 ${fmt(recvFee)} ${CUR()}</div></div>
     <div class="kpi amber"><div class="bar"></div><div class="lbl">◷ 待收款</div><div class="val">${fmt(pending)}<small>${CUR()}</small></div><div class="meta">${pending>0?'记得去催':'全部收齐 👍'}</div></div>
   </div>`;
-  const campRows=run.length?run.map(c=>{const pct=c.budget>0?Math.min(100,Math.round(c.spent/c.budget*100)):0;return `<div class="mini" onclick="openForm('campaigns','${c.id}')" style="cursor:pointer"><div><div class="nm">${esc(c.name)}</div><div class="sb">${esc(clientName(c.clientId))} · ${esc(c.platform||'')}</div><div class="progress"><i style="width:${pct}%"></i></div></div><div class="rt"><div class="amt num">${fmt(c.spent)} / ${fmt(c.budget)}</div><div class="sb">${pct}% 已花</div></div></div>`;}).join(''):`<div class="empty" style="padding:30px"><p>还没有进行中的投放</p></div>`;
+  const campRows=run.length?run.map(c=>{const R=rollup(c);c={...c,spent:R.spent};const pct=c.budget>0?Math.min(100,Math.round(c.spent/c.budget*100)):0;return `<div class="mini" onclick="showDetail('campaigns','${c.id}')" style="cursor:pointer"><div><div class="nm">${esc(c.name)}</div><div class="sb">${esc(clientName(c.clientId))} · ${esc(c.platform||'')}</div><div class="progress"><i style="width:${pct}%"></i></div></div><div class="rt"><div class="amt num">${fmt(c.spent)} / ${fmt(c.budget)}</div><div class="sb">${pct}% 已花</div></div></div>`;}).join(''):`<div class="empty" style="padding:30px"><p>还没有进行中的投放</p></div>`;
   const pend=state.payments.filter(p=>p.status==='待收');
-  const payRows=pend.length?pend.map(p=>`<div class="mini" onclick="openForm('payments','${p.id}')" style="cursor:pointer"><div><div class="nm">${esc(clientName(p.clientId))}</div><div class="sb">${esc(p.type)} · ${esc(p.date||'')}</div></div><div class="rt"><div class="amt num" style="color:var(--amber)">+${fmt(p.amount)} ${CUR()}</div></div></div>`).join(''):`<div class="empty" style="padding:30px"><p>没有待收款,清爽 ✨</p></div>`;
-  return kpis+`<div class="prow"><div class="panel"><div class="panel-h"><h3>▲ 进行中的投放</h3><div class="spacer"></div><button class="btn ghost" style="padding:6px 11px;font-size:12px" onclick="go('campaigns')">全部</button></div><div class="panel-b">${campRows}</div></div><div class="panel"><div class="panel-h"><h3>◷ 待收款</h3><div class="spacer"></div><button class="btn ghost" style="padding:6px 11px;font-size:12px" onclick="go('payments')">全部</button></div><div class="panel-b">${payRows}</div></div></div>`;
+  const payRows=pend.length?pend.map(p=>`<div class="mini" onclick="showDetail('payments','${p.id}')" style="cursor:pointer"><div><div class="nm">${esc(clientName(p.clientId))}</div><div class="sb">${esc(p.type)} · ${esc(p.date||'')}</div></div><div class="rt"><div class="amt num" style="color:var(--amber)">+${fmt(p.amount)} ${CUR()}</div></div></div>`).join(''):`<div class="empty" style="padding:30px"><p>没有待收款,清爽 ✨</p></div>`;
+  return alertPanel()+kpis+`<div class="prow"><div class="panel"><div class="panel-h"><h3>▲ 进行中的投放</h3><div class="spacer"></div><button class="btn ghost" style="padding:6px 11px;font-size:12px" onclick="go('campaigns')">全部</button></div><div class="panel-b">${campRows}</div></div><div class="panel"><div class="panel-h"><h3>◷ 待收款</h3><div class="spacer"></div><button class="btn ghost" style="padding:6px 11px;font-size:12px" onclick="go('payments')">全部</button></div><div class="panel-b">${payRows}</div></div></div>`;
 }
 function viewClients(){
   const q=$('search').value.trim().toLowerCase();
@@ -402,41 +572,346 @@ function viewClients(){
   const body=rows.map(c=>{
     const plats=(c.platforms||[]).map(p=>`<span class="tag">${esc(p)}</span>`).join('')||'<span class="tag">—</span>';
     const ready=[['BM',c.bm],['PX',c.pixel],['卡',c.card]].map(([k,v])=>`<span class="chk ${v?'on':'off'}" title="${k}">${v?'✓':'·'}</span>`).join('');
-    return `<tr class="clk" onclick="openForm('clients','${c.id}')"><td><div class="cell-main">${esc(c.name)}</div><div class="cell-sub">${esc(c.contact||'无联系方式')}</div></td><td><span class="tag">${esc(c.vertical||'—')}</span></td><td>${plats}</td><td>${esc(c.pkg||'—')}</td><td class="num">${c.fee?fmt(c.fee)+' '+CUR():'—'}</td><td><div class="ready">${ready}</div></td><td><span class="pill ${pillClass(C_STATUS,c.status)}">${esc(c.status||'—')}</span></td></tr>`;
+    return `<tr class="clk" data-rid="${c.id}" onclick="showDetail('clients','${c.id}')"><td><div class="cell-main">${esc(c.name)}</div><div class="cell-sub">${esc(c.contact||'无联系方式')}</div></td><td><span class="tag">${esc(c.vertical||'—')}</span></td><td>${plats}</td><td>${esc(c.pkg||'—')}</td><td class="num">${c.fee?fmt(c.fee)+' '+CUR():'—'}</td><td><div class="ready">${ready}</div></td><td><span class="pill ${pillClass(C_STATUS,c.status)}">${esc(c.status||'—')}</span></td></tr>`;
   }).join('');
   return `<div class="card"><div class="tbl-wrap"><table><thead><tr><th>客户</th><th>品类</th><th>平台</th><th>套餐</th><th>月服务费</th><th>账户就绪</th><th>状态</th></tr></thead><tbody>${body||`<tr><td colspan="7" class="empty">没有匹配「${esc(q)}」的客户</td></tr>`}</tbody></table></div></div>`;
 }
 function viewCampaigns(){
   if(!state.campaigns.length)return emptyState('▲','还没有投放项目','给某个客户新建一条投放,记好预算和已花费,随时掌握进度。','openForm(\'campaigns\')','+ 新增投放');
-  const body=state.campaigns.map(c=>{const pct=c.budget>0?Math.min(100,Math.round(c.spent/c.budget*100)):0;return `<tr class="clk" onclick="openForm('campaigns','${c.id}')"><td><div class="cell-main">${esc(c.name)}</div><div class="cell-sub">${esc(clientName(c.clientId))}</div></td><td><span class="tag">${esc(c.platform||'—')}</span></td><td>${esc(c.goal||'—')}</td><td class="num">${fmt(c.budget)} ${CUR()}</td><td style="min-width:150px"><div class="num" style="font-weight:600">${fmt(c.spent)} ${CUR()} · ${pct}%</div><div class="progress" style="width:100%;margin-top:5px"><i style="width:${pct}%;background:${pct>=90?'var(--red)':'var(--accent)'}"></i></div></td><td class="cell-sub">${esc(c.start||'')}${c.end?' → '+esc(c.end):''}</td><td><span class="pill ${pillClass(CAMP_STATUS,c.status)}">${esc(c.status||'—')}</span></td></tr>`;}).join('');
-  return `<div class="card"><div class="tbl-wrap"><table><thead><tr><th>项目</th><th>平台</th><th>目标</th><th>预算</th><th>已花费 / 进度</th><th>周期</th><th>状态</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+  const q=$('search').value.trim().toLowerCase();
+  const list=q?state.campaigns.filter(c=>((c.name||'')+clientName(c.clientId)+(c.platform||'')+(c.goal||'')+(c.status||'')).toLowerCase().includes(q)):state.campaigns;
+  const body=list.map(c=>{const R=rollup(c);c={...c,spent:R.spent,conversions:R.conversions,revenue:R.revenue};const pct=c.budget>0?Math.min(100,Math.round(c.spent/c.budget*100)):0;return `<tr class="clk" data-rid="${c.id}" onclick="showDetail('campaigns','${c.id}')"><td><div class="cell-main">${esc(c.name)}</div><div class="cell-sub">${esc(clientName(c.clientId))}</div></td><td><span class="tag">${esc(c.platform||'—')}</span></td><td>${esc(c.goal||'—')}</td><td class="num">${fmt(c.budget)} ${CUR()}</td><td style="min-width:150px"><div class="num" style="font-weight:600">${fmt(c.spent)} ${CUR()} · ${pct}%</div><div class="cell-sub">${R.from}</div><div class="progress" style="width:100%;margin-top:5px"><i style="width:${pct}%;background:${pct>=90?'var(--red)':'var(--accent)'}"></i></div></td><td style="min-width:120px"><div class="num">${cpa(c)==null?'<span class="cell-sub">转化数未填</span>':'CPA '+fmt(Math.round(cpa(c)*100)/100)+' '+CUR()}</div><div style="margin-top:4px">${roas(c)==null?'':'<span class="pill '+roasClass(roas(c))+'">ROAS '+roasTxt(roas(c))+'</span>'}</div></td><td class="cell-sub">${esc(c.start||'')}${c.end?' → '+esc(c.end):''}</td><td><span class="pill ${pillClass(CAMP_STATUS,c.status)}">${esc(c.status||'—')}</span>${c.ownerId?`<div class="cell-sub">${esc(memberName(c.ownerId))}</div>`:''}</td></tr>`;}).join('');
+  return `<div class="card"><div class="tbl-wrap"><table><thead><tr><th>项目</th><th>平台</th><th>目标</th><th>预算</th><th>已花费 / 进度</th><th>成本 / 回报</th><th>周期</th><th>状态</th></tr></thead><tbody>${body||`<tr><td colspan="8" class="empty">没有匹配「${esc(q)}」的投放</td></tr>`}</tbody></table></div></div>`;
 }
 function viewPayments(){
   if(!state.payments.length)return emptyState('$','还没有收款记录','每笔服务费、广告预充都记一下,待收的会在概览提醒你。','openForm(\'payments\')','+ 记一笔收款');
-  const sorted=[...state.payments].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const body=sorted.map(p=>`<tr class="clk" onclick="openForm('payments','${p.id}')"><td><div class="cell-main">${esc(clientName(p.clientId))}</div><div class="cell-sub">${esc(p.note||'')}</div></td><td><span class="tag">${esc(p.type)}</span></td><td class="num" style="font-weight:650">${fmt(p.amount)} ${CUR()}</td><td class="cell-sub">${esc(p.date||'')}</td><td><span class="pill ${pillClass(PAY_STATUS,p.status)}">${esc(p.status)}</span></td></tr>`).join('');
-  return `<div class="card"><div class="tbl-wrap"><table><thead><tr><th>客户</th><th>类型</th><th>金额</th><th>日期</th><th>状态</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+  const q=$('search').value.trim().toLowerCase();
+  let sorted=[...state.payments].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(q)sorted=sorted.filter(p=>(clientName(p.clientId)+(p.type||'')+(p.note||'')+(p.status||'')).toLowerCase().includes(q));
+  const body=sorted.map(p=>`<tr class="clk" data-rid="${p.id}" onclick="showDetail('payments','${p.id}')"><td><div class="cell-main">${esc(clientName(p.clientId))}</div><div class="cell-sub">${esc(p.note||'')}</div></td><td><span class="tag">${esc(p.type)}</span></td><td class="num" style="font-weight:650">${fmt(p.amount)} ${CUR()}</td><td class="cell-sub">${esc(p.date||'')}</td><td><span class="pill ${pillClass(PAY_STATUS,p.status)}">${esc(p.status)}</span></td></tr>`).join('');
+  return `<div class="card"><div class="tbl-wrap"><table><thead><tr><th>客户</th><th>类型</th><th>金额</th><th>日期</th><th>状态</th></tr></thead><tbody>${body||`<tr><td colspan="5" class="empty">没有匹配「${esc(q)}」的收款</td></tr>`}</tbody></table></div></div>`;
 }
 function viewPackages(){
   const note=`<div class="section-note"><b>这是你对外的服务菜单</b> —— 报价、计费方式都在这,谈客户时照着说。核心原则:<b>走客户自己的广告户</b>,你只收服务费 / 管理费。点任意一张可编辑。</div>`;
   if(!state.packages.length)return note+emptyState('≡','还没有套餐','把你的报价定下来,SEO、代投、建站各来一档。','openForm(\'packages\')','+ 新增套餐');
-  const cards=state.packages.map(p=>{const unit=p.billing==='按广告花费%'?'%':' '+CUR();const bl={'月费':'/ 月','一次性':'一次性','按广告花费%':'of 广告花费'}[p.billing]||'';return `<div class="pkg" onclick="openForm('packages','${p.id}')"><div class="pn">${esc(p.name)}</div><div class="pp">${fmt(p.price)}${unit}</div><div class="pb">${esc(bl)}</div><div class="pd">${esc(p.desc||'')}</div></div>`;}).join('');
+  const cards=state.packages.map(p=>{const unit=p.billing==='按广告花费%'?'%':' '+CUR();const bl=p.billing==='周期套餐'?(p.period?('/ '+esc(p.period)):'周期套餐'):({'月费':'/ 月','一次性':'一次性','按广告花费%':'of 广告花费'}[p.billing]||'');const plats=(p.platforms||[]).map(x=>`<span class="tag b">${esc(x)}</span>`).join('');const inc=(p.includes||'').split('\n').map(x=>x.trim()).filter(Boolean);const incHtml=inc.length?`<div class="pd" style="margin-top:8px">`+inc.map(x=>`<div>· ${esc(x)}</div>`).join('')+`</div>`:'';return `<div class="pkg tilt" data-rid="${p.id}" onclick="showDetail('packages','${p.id}')"><div class="pn">${esc(p.name)}</div><div class="pp">${fmt(p.price)}${unit}</div><div class="pb">${bl}</div>${plats?`<div style="margin-top:8px">${plats}</div>`:''}${incHtml}${p.desc?`<div class="pd" style="margin-top:8px">${esc(p.desc)}</div>`:''}</div>`;}).join('');
   return note+`<div class="pkgs">${cards}</div>`;
 }
 function viewBriefs(){
   const note=`<div class="section-note">每个项目在这里配好一整套:<b>广告目标、受众、兴趣词、投放节奏、欢迎语、文案、素材方向</b>。这就是喂给 AI 助手和投放用的"料"。点任意卡片编辑。</div>`;
   const presetBtn=state.briefs.length?`<button class="btn ghost" style="margin-bottom:16px" onclick="loadPresets()">⬇ 载入预设(rankmesa / cardandpage)</button>`:'';
   if(!state.briefs.length)return note+emptyState('✦','还没有投放配置','给第一个项目配一套,或直接载入 rankmesa.com、cardandpage.com 的预设配置。','loadPresets()','⬇ 载入预设配置');
-  const cards=state.briefs.map(b=>{const ints=(b.interests||'').split(/[,，\n]/).map(s=>s.trim()).filter(Boolean).slice(0,6).map(w=>`<span class="tag b">${esc(w)}</span>`).join('');const aud=(b.audience||'—');return `<div class="brief" onclick="openForm('briefs','${b.id}')"><div class="brief-h"><div><div class="bp-name">${esc(b.project)}</div><div class="bp-sub">${esc(b.market||'')}</div></div><span class="pill ${pillClass(BRIEF_STATUS,b.status)}">${esc(b.status||'草稿')}</span></div><div class="brief-row"><span class="k">目标</span><span class="v">${esc(b.objective||'—')} · ${esc(b.channel||'—')}</span></div><div class="brief-row"><span class="k">受众</span><span class="v">${esc(aud.slice(0,76))}${aud.length>76?'…':''}</span></div><div class="brief-ints">${ints}</div></div>`;}).join('');
-  return note+presetBtn+`<div class="briefs">${cards}</div>`;
+  const q=$('search').value.trim().toLowerCase();
+  const list=q?state.briefs.filter(b=>((b.project||'')+(b.market||'')+(b.audience||'')+(b.interests||'')+(b.objective||'')+(b.channel||'')).toLowerCase().includes(q)):state.briefs;
+  const cards=list.map(b=>{const ints=(b.interests||'').split(/[,，\n]/).map(s=>s.trim()).filter(Boolean).slice(0,6).map(w=>`<span class="tag b">${esc(w)}</span>`).join('');const aud=(b.audience||'—');return `<div class="brief tilt" data-rid="${b.id}" onclick="showDetail('briefs','${b.id}')"><div class="brief-h"><div><div class="bp-name">${esc(b.project)}</div><div class="bp-sub">${esc(b.market||'')}</div></div><span class="pill ${pillClass(BRIEF_STATUS,b.status)}">${esc(b.status||'草稿')}</span></div><div class="brief-row"><span class="k">目标</span><span class="v">${esc(b.objective||'—')} · ${esc(b.channel||'—')}</span></div><div class="brief-row"><span class="k">受众</span><span class="v">${esc(aud.slice(0,76))}${aud.length>76?'…':''}</span></div><div class="brief-ints">${ints}</div></div>`;}).join('');
+  return note+presetBtn+(cards?`<div class="briefs">${cards}</div>`:`<div class="card"><div class="empty">没有匹配「${esc(q)}」的配置</div></div>`);
 }
+
+/* ============ 投放中枢 (Meta 账户就绪 + CTWA 逐屏 SOP) ============ */
+/* 一个账户的就绪度:勾了几项前提 */
+function acctReady(a){
+  const miss=ACCT_PREP.filter(([k])=>!a[k]);
+  const done=ACCT_PREP.length-miss.length;
+  return {done,total:ACCT_PREP.length,pct:Math.round(done/ACCT_PREP.length*100),miss};
+}
+/* 就绪度圆环 —— 不引库,一段 svg */
+function ring(pct,color){
+  const r=22,c=2*Math.PI*r,off=c*(1-pct/100);
+  return `<svg width="58" height="58" viewBox="0 0 58 58" style="flex-shrink:0">
+    <circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--surface3)" stroke-width="5"/>
+    <circle cx="29" cy="29" r="${r}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 29 29)" style="transition:stroke-dashoffset .5s"/>
+    <text x="29" y="33" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">${pct}%</text></svg>`;
+}
+/* CTWA 从 0 到发布的逐屏步骤 —— 直接做进台子里,照着走不漏步 */
+const CTWA_SOP=[
+  ['1','Ads Manager → 创建','左侧「广告系列 Campaigns」→ 绿色「创建 Create」。'],
+  ['2','选目标 Objective','选「互动 Engagement」(或线索 / 销售)。别选「流量 Traffic」—— 它优化点击不是对话,悄悄浪费预算。'],
+  ['3','campaign 层预算','Advantage+ 广告系列预算默认开着,保持;CTWA 先用日预算起步,好随时按每条线索成本调。'],
+  ['4','转化位置','ad set 层:转化位置 = 「消息应用 Messaging apps」→ 勾 WhatsApp → 从下拉选那个已验证的号。'],
+  ['5','优化目标 ⭐','性能目标选「最大化线索数(通过消息)」。按 Meta 数据,优化成线索比优化成对话 CPL 低约 24%。'],
+  ['6','受众 & 版位','受众只给国家 + 语言 + 年龄的大框,Advantage+ 受众开着别锁死;版位用 Advantage+ 自动,别手动排除。'],
+  ['7','广告创意','身份选客户主页 + WhatsApp 号;单图 / 视频;文案说清「点一下在 WhatsApp 直接聊」,语言本地化(斯瓦希里语 / 中文)。'],
+  ['8','消息模板','CTA 选「发送消息 Send Message」→ 消息模板 → 新建 → 填欢迎语(设成能触发 ManyChat/Wati 自动流的关键词)+ 问题 → 保存并完成。'],
+  ['9','发布','右侧预览确认手机效果和欢迎语 → 发布 Publish。过审后开始出量;发布后 7 天别动。'],
+];
+function viewAccounts(){
+  const note=`<div class="section-note"><b>投放中枢</b> —— 每个 Meta 账户发布前要齐的东西都在这盯着,全绿了再开投;下面是 CTWA 从 0 到发布的逐屏 SOP,照着走不漏步。核心原则:<b>走客户自己的广告户</b>,你只负责配置和操盘。</div>`;
+  const rules=`<div class="prow adhub-rules" style="margin-bottom:16px">
+    <div class="section-note" style="margin:0;border-left-color:var(--accent)"><b>⭐ 优化选「线索」不选「对话」</b><br>优化成线索的 CTWA 平均单线索成本低约 24%。默认常是"最大化对话数",记得改成「最大化线索数」。</div>
+    <div class="section-note" style="margin:0;border-left-color:var(--amber)"><b>⏳ 学习期 7 天别动它</b><br>发布后改受众 / 预算 / 素材都会重置学习期。给够 7 天、每个 ad set 攒够约 50 个线索再调;加预算一次别超 20%。</div>
+    <div class="section-note" style="margin:0;border-left-color:var(--blue)"><b>💬 用好 72 小时免费窗口</b><br>用户点进来后 72 小时内发消息不额外收费。配 30 秒内自动回复 + 资格筛选,转化最高。</div>
+    <div class="section-note" style="margin:0;border-left-color:var(--violet)"><b>🔁 接 CAPI 回传</b><br>在 Events Manager 把"对话发起 / 合格线索 / 成交"回传给 Meta,Advantage+ 才会按真能成交的人优化。</div>
+  </div>`;
+  const sop=`<details class="panel sop" style="margin-bottom:16px" open>
+    <summary><span class="tw">▾</span> CTWA 逐屏发布 SOP · 9 步<span style="color:var(--muted2);font-weight:400;margin-left:8px;font-size:12px">点标题展开 / 收起</span></summary>
+    <div style="padding:4px 0 8px">${CTWA_SOP.map(([n,t,d])=>`<div class="mini"><div class="chk on" style="width:24px;height:24px;flex-shrink:0;border-radius:7px">${n}</div><div style="flex:1"><div class="nm">${esc(t)}</div><div class="sb" style="white-space:normal;line-height:1.55">${esc(d)}</div></div></div>`).join('')}</div>
+  </details>`;
+  const prereq=`<div class="section-note" style="border-left-color:var(--amber);margin-bottom:16px">⚠ <b>开投前提</b>:WhatsApp 号必须先绑定并验证到 FB 主页,Ads Manager 才会把 WhatsApp 显示为目的地(号只能从下拉选,不能手输)。下面每个账户把这些逐项打勾。</div>`;
+
+  if(!state.accounts.length) return note+rules+sop+prereq+emptyState('◈','还没有投放账户','把每个客户的 Meta 账户建一条,逐项确认 WhatsApp 验证、Pixel、CAPI、域名、支付、BM 授权 —— 全绿了再开投。','openForm(\'accounts\')','+ 新增账户');
+
+  const list=state.accounts.map(a=>({a,r:acctReady(a)}));
+  const ready=list.filter(x=>x.r.pct===100).length;
+  const avg=Math.round(list.reduce((s,x)=>s+x.r.pct,0)/list.length);
+  const bad=state.accounts.filter(a=>['受限','已封','待验证'].includes(a.status)).length;
+  const kpis=`<div class="kpis">
+    <div class="kpi"><div class="bar"></div><div class="lbl">◈ 账户总数</div><div class="val">${list.length}</div><div class="meta">在管 Meta 账户</div></div>
+    <div class="kpi ${ready===list.length?'':'amber'}"><div class="bar"></div><div class="lbl">✅ 就绪可投</div><div class="val">${ready}</div><div class="meta">${ready<list.length?(list.length-ready)+' 个还差东西':'全部就绪 👍'}</div></div>
+    <div class="kpi ${bad?'amber':''}"><div class="bar"></div><div class="lbl">⚠ 异常账号</div><div class="val">${bad}</div><div class="meta">${bad?'受限/已封/待验证,见预警':'没有受限或封号 👍'}</div></div>
+    <div class="kpi ${avg>=80?'':'amber'}"><div class="bar"></div><div class="lbl">◷ 平均就绪度</div><div class="val">${avg}<small>%</small></div><div class="meta">所有账户平均</div></div>
+  </div>`;
+  const cards=list.map(({a,r})=>{
+    const color=r.pct===100?'var(--accent)':(r.pct>=50?'var(--amber)':'var(--red)');
+    const miss=r.miss.length?r.miss.map(([k,l])=>`<span class="tag" style="color:var(--amber)">缺 ${esc(l)}</span>`).join(''):'<span class="tag b">发布前提全就绪 ✓</span>';
+    const st=ACCT_STATUS.find(x=>x[0]===a.status);
+    return `<div class="brief tilt" data-rid="${a.id}" onclick="showDetail('accounts','${a.id}')">
+      <div style="display:flex;gap:14px;align-items:center">
+        ${ring(r.pct,color)}
+        <div style="flex:1;min-width:0">
+          <div class="bp-name">${esc(a.name)}</div>
+          <div class="bp-sub">${esc(clientName(a.clientId))}${a.platform?' · '+esc(a.platform):''}${a.owner?' · '+esc(a.owner):''}${a.market?' · '+esc(a.market):''}</div>
+          <div style="margin-top:7px">${r.pct===100?'<span class="pill p-green">可以发布</span>':`<span class="pill p-amber">还差 ${r.miss.length} 项</span>`}${st?` <span class="pill ${st[1]}">${esc(a.status)}</span>`:''}</div>
+        </div>
+      </div>
+      <div class="brief-ints" style="margin-top:12px">${miss}</div>
+    </div>`;
+  }).join('');
+  return note+rules+sop+prereq+kpis+`<div class="briefs">${cards}</div>`;
+}
+
+/* ============ 每日数据 ============ */
+const DAY = 86400000;
+function dstr(d){return new Date(d).toISOString().slice(0,10);}
+function memberName(id){const m=(state.members||[]).find(x=>x.id===id);return m?(m.name||m.email):'';}
+function campName(id){const c=state.campaigns.find(x=>x.id===id);return c?c.name:'—';}
+/* 某个项目的按天记录，按日期正序 */
+function dailiesOf(cid){return state.dailies.filter(d=>d.campaignId===cid).sort((a,b)=>(a.date||'').localeCompare(b.date||''));}
+/* 项目的累计数：有按天记录就用汇总的，没有就回落到手填的那个数 */
+function rollup(c){
+  const ds=dailiesOf(c.id);
+  if(!ds.length) return {spent:Number(c.spent)||0,conversions:Number(c.conversions)||0,revenue:Number(c.revenue)||0,from:'手填'};
+  return {
+    spent:ds.reduce((s,d)=>s+(Number(d.spend)||0),0),
+    conversions:ds.reduce((s,d)=>s+(Number(d.conversions)||0),0),
+    revenue:ds.reduce((s,d)=>s+(Number(d.revenue)||0),0),
+    from:ds.length+' 天汇总',
+  };
+}
+/* 一段日期内的合计，用于周环比 */
+function sumRange(from,to){
+  const f=dstr(from),t=dstr(to);
+  const rows=state.dailies.filter(d=>d.date>=f&&d.date<=t);
+  return {spend:rows.reduce((s,d)=>s+(Number(d.spend)||0),0),
+          conv:rows.reduce((s,d)=>s+(Number(d.conversions)||0),0),
+          rev:rows.reduce((s,d)=>s+(Number(d.revenue)||0),0),days:rows.length};
+}
+function delta(now,prev){
+  if(!prev) return '';
+  const p=Math.round((now-prev)/prev*100);
+  const cls=p>0?'p-green':(p<0?'p-red':'p-gray');
+  return `<span class="pill ${cls}">${p>0?'+':''}${p}%</span>`;
+}
+/* 手画的折线图：不引任何图表库，就是一段 svg */
+function spark(rows,key,color,h){
+  h=h||54;
+  const vals=rows.map(r=>Number(r[key])||0);
+  if(vals.length<2) return `<div class="cell-sub" style="padding:8px 0">攒够两天数据才画得出趋势</div>`;
+  const max=Math.max(...vals,1), w=Math.max(rows.length*26,200);
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1))*w},${h-(v/max)*(h-8)-4}`).join(' ');
+  const last=vals[vals.length-1], first=vals[0];
+  const area=`0,${h} ${pts} ${w},${h}`;
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="width:100%;height:${h}px;display:block">
+    <polygon points="${area}" fill="${color}" opacity=".12"/>
+    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${w}" cy="${h-(last/max)*(h-8)-4}" r="3" fill="${color}"/>
+  </svg>
+  <div class="cell-sub" style="display:flex;justify-content:space-between;margin-top:2px">
+    <span>${esc(rows[0].date||'')}</span><span>最高 ${fmt(Math.round(max))}</span><span>${esc(rows[rows.length-1].date||'')}</span>
+  </div>`;
+}
+function viewDailies(){
+  if(!state.campaigns.length) return emptyState('◷','先建投放项目','每日数据要挂在某条投放下面。先去「投放项目」建一条,再回来按天记数。','go(\'campaigns\')','去建投放项目');
+  if(!state.dailies.length) return emptyState('◷','还没有按天数据','每天把各条投放的消耗和转化记一笔。趋势、周环比、月报、预算预警全靠这些行 —— 现在每条投放只有一个会被覆盖的累计数,看不出好坏变化。','openForm(\'dailies\')','+ 记一天数据');
+
+  /* 最近 14 天全盘趋势 */
+  const today=Date.now();
+  const days=[];
+  for(let i=13;i>=0;i--){
+    const d=dstr(today-i*DAY);
+    const rows=state.dailies.filter(x=>x.date===d);
+    days.push({date:d,
+      spend:rows.reduce((s,x)=>s+(Number(x.spend)||0),0),
+      conv:rows.reduce((s,x)=>s+(Number(x.conversions)||0),0),
+      rev:rows.reduce((s,x)=>s+(Number(x.revenue)||0),0)});
+  }
+  const trend=`<div class="prow" style="margin-bottom:16px">
+    <div class="panel"><div class="panel-h"><h3>近 14 天消耗</h3></div><div style="padding:12px 16px">${spark(days,'spend','var(--accent)')}</div></div>
+    <div class="panel"><div class="panel-h"><h3>近 14 天转化</h3></div><div style="padding:12px 16px">${spark(days,'conv','var(--blue)')}</div></div>
+  </div>`;
+
+  /* 周环比 */
+  const tw=sumRange(today-6*DAY,today), lw=sumRange(today-13*DAY,today-7*DAY);
+  const twRoas=tw.spend>0&&tw.rev>0?tw.rev/tw.spend:null, lwRoas=lw.spend>0&&lw.rev>0?lw.rev/lw.spend:null;
+  const wow=`<div class="kpis">
+    <div class="kpi"><div class="bar"></div><div class="lbl">本周消耗</div><div class="val">${fmt(Math.round(tw.spend))}<small>${CUR()}</small></div><div class="meta">上周 ${fmt(Math.round(lw.spend))} ${delta(tw.spend,lw.spend)}</div></div>
+    <div class="kpi blue"><div class="bar"></div><div class="lbl">本周转化</div><div class="val">${fmt(tw.conv)}</div><div class="meta">上周 ${fmt(lw.conv)} ${delta(tw.conv,lw.conv)}</div></div>
+    <div class="kpi"><div class="bar"></div><div class="lbl">本周 ROAS</div><div class="val">${twRoas==null?'—':roasTxt(twRoas)}</div><div class="meta">${lwRoas==null?'上周没数据':'上周 '+roasTxt(lwRoas)+' '+delta(twRoas||0,lwRoas||0)}</div></div>
+    <div class="kpi amber"><div class="bar"></div><div class="lbl">记录天数</div><div class="val">${tw.days}<small>本周</small></div><div class="meta">${tw.days<7?'有漏记的天':'每天都记了 👍'}</div></div>
+  </div>`;
+
+  const rows=[...state.dailies].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,120);
+  const body=rows.map(d=>{
+    const sp=Number(d.spend)||0, cv=Number(d.conversions)||0, rv=Number(d.revenue)||0;
+    const r=sp>0&&rv>0?rv/sp:null;
+    return `<tr class="clk" onclick="openForm('dailies','${d.id}')">
+      <td class="cell-sub">${esc(d.date||'')}</td>
+      <td><div class="cell-main">${esc(campName(d.campaignId))}</div></td>
+      <td class="num">${fmt(sp)} ${CUR()}</td>
+      <td class="num">${cv||'—'}</td>
+      <td class="num">${rv?fmt(rv)+' '+CUR():'—'}</td>
+      <td class="num">${cv>0?fmt(Math.round(sp/cv*100)/100):'—'}</td>
+      <td>${r==null?'—':`<span class="pill ${roasClass(r)}">${roasTxt(r)}</span>`}</td>
+      <td class="cell-sub">${esc((d.note||'').slice(0,28))}</td></tr>`;
+  }).join('');
+  return trend+wow+`<div class="card"><div class="tbl-wrap"><table><thead><tr><th>日期</th><th>投放项目</th><th>消耗</th><th>转化</th><th>转化价值</th><th>CPA</th><th>ROAS</th><th>备注</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+
+/* ============ 素材库 ============ */
+const CREATIVE_TYPES=['竖版视频','横版视频','AI 口播','实拍','单图','轮播','图文'];
+const CREATIVE_STATUS=[['在投','p-green'],['测试中','p-blue'],['已衰减','p-amber'],['已下架','p-gray']];
+
+/* 一条素材的累计表现:从挂了这条素材的每日数据里加出来 */
+function creativePerf(cr){
+  const ds=state.dailies.filter(d=>d.creativeId===cr.id).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const sum=rows=>({
+    spend:rows.reduce((s,d)=>s+(Number(d.spend)||0),0),
+    conv:rows.reduce((s,d)=>s+(Number(d.conversions)||0),0),
+    rev:rows.reduce((s,d)=>s+(Number(d.revenue)||0),0),
+  });
+  const all=sum(ds);
+  const today=Date.now();
+  const recent=sum(ds.filter(d=>d.date>=dstr(today-2*DAY)));   /* 近 3 天 */
+  const before=sum(ds.filter(d=>d.date<dstr(today-2*DAY)));    /* 更早 */
+  const roasOf=x=>x.spend>0&&x.rev>0?x.rev/x.spend:null;
+  const cpaOf=x=>x.conv>0?x.spend/x.conv:null;
+  return {days:ds.length,first:ds[0]?ds[0].date:null,last:ds[ds.length-1]?ds[ds.length-1].date:null,
+          ...all,roas:roasOf(all),cpa:cpaOf(all),
+          recent:{...recent,roas:roasOf(recent),cpa:cpaOf(recent)},
+          before:{...before,roas:roasOf(before),cpa:cpaOf(before)}};
+}
+/* 衰减判断:近 3 天比之前明显变差就提示该换。
+   数据太少不判 —— 宁可不说，也别乱报。 */
+function fatigue(p){
+  if(p.days<5||p.recent.spend<=0||p.before.spend<=0) return null;
+  if(p.before.roas!=null&&p.recent.roas!=null){
+    const drop=(p.before.roas-p.recent.roas)/p.before.roas;
+    if(drop>=0.3) return {level:drop>=0.5?'red':'amber',
+      text:`ROAS 从 ${roasTxt(p.before.roas)} 掉到 ${roasTxt(p.recent.roas)}(-${Math.round(drop*100)}%)`};
+  }
+  if(p.before.cpa!=null&&p.recent.cpa!=null){
+    const up=(p.recent.cpa-p.before.cpa)/p.before.cpa;
+    if(up>=0.5) return {level:up>=1?'red':'amber',
+      text:`CPA 从 ${fmt(Math.round(p.before.cpa))} 涨到 ${fmt(Math.round(p.recent.cpa))}(+${Math.round(up*100)}%)`};
+  }
+  return null;
+}
+function viewCreatives(){
+  const note=`<div class="section-head section-note">把每条跑过的素材记在这里,<b>记每日数据时挂上对应素材</b>,
+    消耗/转化/ROAS 就按素材自动算出来。跑够 5 天后,近 3 天明显变差的会自动标「该换了」。</div>`;
+  if(!state.creatives.length) return note+emptyState('✎','还没有素材','素材是广告里最值钱也最容易忘的东西 —— 跑过什么、哪条好用,过两个月就想不起来了。先把在投的几条录进来。','openForm(\'creatives\')','+ 新增素材');
+
+  const rows=state.creatives.map(cr=>{
+    const p=creativePerf(cr), f=fatigue(p);
+    const st=CREATIVE_STATUS.find(x=>x[0]===cr.status);
+    return {cr,p,f,html:`<tr class="clk" onclick="openForm('creatives','${cr.id}')">
+      <td><div class="cell-main">${esc(cr.name)}</div><div class="cell-sub">${esc(cr.type||'—')}${cr.lang?' · '+esc(cr.lang):''}${cr.campaignId?' · '+esc(campName(cr.campaignId)):''}</div></td>
+      <td>${f?`<span class="pill ${f.level==='red'?'p-red':'p-amber'}">该换了</span>`:`<span class="pill ${st?st[1]:'p-gray'}">${esc(cr.status||'—')}</span>`}
+          ${f?`<div class="cell-sub" style="margin-top:4px">${esc(f.text)}</div>`:''}</td>
+      <td class="num">${p.days?fmt(Math.round(p.spend))+' '+CUR():'<span class="cell-sub">没挂数据</span>'}</td>
+      <td class="num">${p.conv||'—'}</td>
+      <td class="num">${p.cpa==null?'—':fmt(Math.round(p.cpa*100)/100)}</td>
+      <td>${p.roas==null?'—':`<span class="pill ${roasClass(p.roas)}">${roasTxt(p.roas)}</span>`}</td>
+      <td class="cell-sub">${p.days?p.days+' 天 · ${}'.replace('${}',esc(p.first||''))+' 起':esc(cr.launched||'')}</td>
+    </tr>`};
+  });
+  /* 花得多的排前面，没数据的垫底 */
+  rows.sort((a,b)=>b.p.spend-a.p.spend);
+  const tired=rows.filter(r=>r.f).length;
+  const head=tired?`<div class="section-note" style="border-left-color:var(--amber)">有 <b>${tired}</b> 条素材近 3 天明显变差,建议换掉或减预算。</div>`:'';
+  return note+head+`<div class="card"><div class="tbl-wrap"><table><thead><tr>
+    <th>素材</th><th>状态</th><th>消耗</th><th>转化</th><th>CPA</th><th>ROAS</th><th>跑了多久</th>
+    </tr></thead><tbody>${rows.map(r=>r.html).join('')}</tbody></table></div></div>`;
+}
+
 function viewTeam(){
-  const note=`<div class="section-note">团队成员用各自账号登录,看到<b>同一套数据</b>。<b>新增成员</b>:在 Supabase 后台 Authentication → Users 用邮箱邀请(建议先关闭公开注册)。<b>改角色</b>(owner/admin/member)也在后台 profiles 表里改。</div>`;
+  const note=`<div class="section-note">团队成员用各自账号登录,看到<b>同一套数据</b>。<b>新增成员 / 改角色</b>:在服务器上执行<br><code>cd /opt/runadops-api</code><br><code>node server.js useradd 邮箱 密码 member</code> — 加人<br><code>node server.js userrole 邮箱 admin</code> — 改角色<br><code>node server.js passwd 邮箱 新密码</code> — 重置密码<br><code>node server.js userlist</code> — 看都有谁<br><b>owner / admin</b> 能删数据,<b>member</b> 只能增改(这条规则在服务端,绕不过去)。</div>`;
   const rows=(state.members||[]).map(m=>{const me=m.id===(user&&user.id);const rc=m.role==='owner'?'p-green':(m.role==='admin'?'p-blue':'p-gray');return `<tr><td><div class="cell-main">${esc(m.name||'—')} ${me?'<span class="tag b">你</span>':''}</div><div class="cell-sub">${esc(m.email||'')}</div></td><td><span class="pill ${rc}">${esc(m.role||'member')}</span></td><td>${me?`<button class="btn ghost" style="padding:5px 11px;font-size:12px" onclick="renameMe()">改名</button>`:''}</td></tr>`;}).join('');
   return note+`<div class="card"><div class="tbl-wrap"><table><thead><tr><th>成员</th><th>角色</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="3" class="empty">暂无成员</td></tr>'}</tbody></table></div></div>`;
 }
 async function renameMe(){const n=prompt('你的显示名',(profile&&profile.name)||'');if(n==null)return;const {error}=await supa.from('profiles').update({name:n}).eq('id',user.id);if(error){toast('改名失败:'+error.message);return;}profile.name=n;await loadMembers();renderAccount();render();toast('已更新');}
 function emptyState(ic,title,desc,action,btn){return `<div class="card"><div class="empty"><div class="big">${ic}</div><div style="font-size:16px;font-weight:650;color:var(--text);margin-bottom:6px">${title}</div><p>${desc}</p><button class="btn" onclick="${action}">${btn}</button></div></div>`;}
+
+/* ============ detail drawer + tilt (并进的交互) ============ */
+let detail={coll:null,id:null};
+const DETAIL_SUB={clients:c=>esc(c.contact||''),campaigns:c=>esc(clientName(c.clientId)),payments:p=>esc(p.type||''),briefs:b=>esc(b.market||''),packages:p=>esc(p.billing||''),accounts:a=>esc(clientName(a.clientId))};
+function fmtDetailVal(f,item){
+  if(f.t==='clientSel')return esc(clientName(item[f.k]))||'—';
+  if(f.t==='campaignSel')return item[f.k]?esc(campName(item[f.k])):'';
+  if(f.t==='creativeSel'){const c=state.creatives.find(x=>x.id===item[f.k]);return c?esc(c.name):'';}
+  if(f.t==='memberSel')return item[f.k]?esc(memberName(item[f.k])):'';
+  if(f.t==='checks'){const a=item[f.k]||[];return a.length?a.map(x=>`<span class="tag">${esc(x)}</span>`).join(''):'';}
+  if(f.t==='bools')return f.opt.map(([k,l])=>`<span class="tag ${item[k]?'b':''}">${esc(l.split(' ')[0])} ${item[k]?'✓':'✗'}</span>`).join(' ');
+  let v=item[f.k];
+  if(v==null||v==='')return '';
+  if(f.t==='number'){
+    if(f.k==='price')return fmt(v)+(item.billing==='按广告花费%'?'%':' '+CUR());
+    if(['fee','budget','spent','amount','revenue','spend','targetCpa','dayBudget','dayCap'].includes(f.k))return fmt(v)+' '+CUR();
+    return fmt(v);
+  }
+  return esc(String(v));
+}
+function showDetail(coll,id){detail={coll,id};renderDetail();document.getElementById('drawer').classList.add('open');document.getElementById('drawerScrim').classList.add('show');applySelection();}
+function renderDetail(){
+  const {coll,id}=detail;const item=(state[coll]||[]).find(x=>x.id===id);if(!item){closeDetail();return;}
+  const title=item.name||item.project||clientName(item.clientId)||'详情';
+  const sub=DETAIL_SUB[coll]?DETAIL_SUB[coll](item):'';
+  const rows=(SCHEMAS[coll]||[]).filter(f=>f.k!=='name'&&f.k!=='project').map(f=>{const val=fmtDetailVal(f,item);return val===''?'':`<div class="d-row"><div class="dl">${esc(f.l)}</div><div class="dv">${val}</div></div>`;}).join('');
+  let extra='';
+  if(coll==='clients'){
+    const camps=state.campaigns.filter(c=>c.clientId===id), pays=state.payments.filter(p=>p.clientId===id);
+    const recv=pays.filter(p=>p.status==='已收').reduce((s,p)=>s+(+p.amount||0),0), pend=pays.filter(p=>p.status==='待收').reduce((s,p)=>s+(+p.amount||0),0);
+    extra+=`<div class="d-sec">关联投放项目 (${camps.length})</div>`+(camps.length?camps.map(c=>{const R=(typeof rollup==='function')?rollup(c):{spent:c.spent||0};return `<div class="d-link" onclick="showDetail('campaigns','${c.id}')"><span>${esc(c.name)}</span><span class="dl2">${esc(c.status||'')} · ${fmt(R.spent)}/${fmt(c.budget)}</span></div>`;}).join(''):'<div class="d-empty">暂无</div>');
+    extra+=`<div class="d-sec">关联收款 · 已收 ${fmt(recv)} / 待收 ${fmt(pend)} ${CUR()}</div>`+(pays.length?pays.map(p=>`<div class="d-link" onclick="showDetail('payments','${p.id}')"><span>${esc(p.type)}${p.note?' · '+esc(p.note):''}</span><span class="dl2">${esc(p.status)} · ${fmt(p.amount)}</span></div>`).join(''):'<div class="d-empty">暂无</div>');
+  }
+  if((coll==='campaigns'||coll==='payments')&&item.clientId){
+    extra+=`<div class="d-sec">所属客户</div><div class="d-link" onclick="showDetail('clients','${item.clientId}')"><span>${esc(clientName(item.clientId))}</span><span class="dl2">查看 →</span></div>`;
+  }
+  if(coll==='accounts'){
+    const r=acctReady(item);
+    extra+=`<div class="d-sec">发布就绪度 ${r.pct}% · ${r.done}/${r.total}</div>`;
+    extra+= r.miss.length
+      ? r.miss.map(([k,l])=>{const full=(SCHEMAS.accounts.find(f=>f.k==='_prep').opt.find(o=>o[0]===k)||[])[1]||l;return `<div class="d-link" style="cursor:default;border-color:var(--amber)"><span>缺 ${esc(full)}</span><span class="dl2" style="color:var(--amber)">待办</span></div>`;}).join('')
+      : '<div class="d-empty" style="color:var(--accent-text)">发布前提全部就绪,可以开投 ✓</div>';
+    if(item.clientId)extra+=`<div class="d-sec">所属客户</div><div class="d-link" onclick="showDetail('clients','${item.clientId}')"><span>${esc(clientName(item.clientId))}</span><span class="dl2">查看 →</span></div>`;
+    const camps=state.campaigns.filter(c=>c.clientId===item.clientId);
+    if(camps.length)extra+=`<div class="d-sec">该客户的投放 (${camps.length})</div>`+camps.map(c=>`<div class="d-link" onclick="showDetail('campaigns','${c.id}')"><span>${esc(c.name)}</span><span class="dl2">${esc(c.status||'')}</span></div>`).join('');
+  }
+  document.getElementById('drawerH').innerHTML=`<div style="flex:1;min-width:0"><div style="font-size:17px;font-weight:700;word-break:break-word">${esc(title)}</div>${sub?`<div style="font-size:12px;color:var(--muted2);margin-top:3px">${sub}</div>`:''}</div><button class="x" onclick="closeDetail()">×</button>`;
+  document.getElementById('drawerB').innerHTML=((rows||'')+extra)||'<div class="d-row"><div class="dv" style="color:var(--muted2)">暂无更多信息</div></div>';
+  document.getElementById('drawerF').innerHTML=`<button class="btn" style="flex:1" onclick="openForm('${coll}','${id}')">编辑</button>${isAdmin()?'<button class="btn ghost" onclick="deleteFromDetail()">删除</button>':''}`;
+}
+function refreshDetail(){if(detail.id)renderDetail();}
+function closeDetail(){detail={coll:null,id:null};const d=document.getElementById('drawer');if(d)d.classList.remove('open');const s=document.getElementById('drawerScrim');if(s)s.classList.remove('show');applySelection();}
+function deleteFromDetail(){editing={coll:detail.coll,id:detail.id};deleteCurrent();}
+function applySelection(){document.querySelectorAll('[data-rid]').forEach(el=>el.classList.remove('row-sel'));if(detail.id)document.querySelectorAll('[data-rid="'+detail.id+'"]').forEach(el=>el.classList.add('row-sel'));}
+function initTilt(){
+  document.querySelectorAll('.tilt').forEach(el=>{
+    el.onmousemove=e=>{const r=el.getBoundingClientRect();const px=(e.clientX-r.left)/r.width-0.5;const py=(e.clientY-r.top)/r.height-0.5;el.style.transition='transform 0s';el.style.transform='perspective(760px) rotateY('+(px*7).toFixed(2)+'deg) rotateX('+(-py*7).toFixed(2)+'deg)';};
+    el.onmouseleave=()=>{el.style.transition='transform .3s cubic-bezier(.16,1,.3,1)';el.style.transform='';};
+  });
+}
 
 /* ============ forms ============ */
 let editing={coll:null,id:null};
@@ -452,8 +927,25 @@ const SCHEMAS={
     {k:'clientId',l:'所属客户',t:'clientSel',req:1,full:1},{k:'name',l:'项目名',t:'text',req:1,full:1},
     {k:'platform',l:'平台',t:'select',opt:PLATFORMS},{k:'goal',l:'目标',t:'select',opt:GOALS},
     {k:'budget',l:'总预算 (U)',t:'number'},{k:'spent',l:'已花费 (U)',t:'number'},
+    {k:'conversions',l:'转化数(成交/线索)',t:'number'},{k:'revenue',l:'转化价值 (U)',t:'number'},
+    {k:'bridge',l:'中间页地址',t:'text',full:1},
+    {k:'targetCpa',l:'目标 CPA (U,超了报警)',t:'number'},
     {k:'start',l:'开始日期',t:'date'},{k:'end',l:'结束日期',t:'date'},
-    {k:'status',l:'状态',t:'select',opt:CAMP_STATUS.map(x=>x[0])},{k:'note',l:'备注',t:'textarea',full:1}
+    {k:'status',l:'状态',t:'select',opt:CAMP_STATUS.map(x=>x[0])},{k:'ownerId',l:'操盘手',t:'memberSel'},
+    {k:'note',l:'备注',t:'textarea',full:1}
+  ],
+  creatives:[
+    {k:'name',l:'素材名',t:'text',req:1,full:1},
+    {k:'type',l:'类型',t:'select',opt:CREATIVE_TYPES},{k:'lang',l:'语言',t:'text'},
+    {k:'campaignId',l:'主要用在',t:'campaignSel',full:1},
+    {k:'url',l:'文件链接 / 预览地址',t:'text',full:1},
+    {k:'launched',l:'上线日期',t:'date'},{k:'status',l:'状态',t:'select',opt:CREATIVE_STATUS.map(x=>x[0])},
+    {k:'hook',l:'钩子 / 卖点',t:'textarea',full:1},{k:'note',l:'备注',t:'textarea',full:1}
+  ],
+  dailies:[
+    {k:'campaignId',l:'投放项目',t:'campaignSel',req:1,full:1},{k:'creativeId',l:'素材(可不填)',t:'creativeSel',full:1},{k:'date',l:'日期',t:'date',req:1},
+    {k:'spend',l:'当天消耗 (U)',t:'number',req:1},{k:'conversions',l:'当天转化数',t:'number'},
+    {k:'revenue',l:'当天转化价值 (U)',t:'number'},{k:'note',l:'备注(改了什么/发生了什么)',t:'textarea',full:1}
   ],
   payments:[
     {k:'clientId',l:'客户',t:'clientSel',req:1,full:1},{k:'type',l:'类型',t:'select',opt:PAY_TYPES},
@@ -462,26 +954,48 @@ const SCHEMAS={
   ],
   packages:[
     {k:'name',l:'套餐名',t:'text',req:1,full:1},{k:'billing',l:'计费方式',t:'select',opt:BILLINGS},
-    {k:'price',l:'价格 (U 或 %)',t:'number'},{k:'desc',l:'说明',t:'textarea',full:1}
+    {k:'price',l:'价格 (U 或 %)',t:'number'},{k:'period',l:'周期',t:'select',opt:PKG_PERIODS},
+    {k:'platforms',l:'覆盖平台',t:'checks',opt:PLATFORMS,full:1},
+    {k:'includes',l:'包含服务(一行一条)',t:'textarea',full:1},
+    {k:'desc',l:'说明',t:'textarea',full:1}
+  ],
+  accounts:[
+    {k:'clientId',l:'所属客户',t:'clientSel',req:1,full:1},
+    {k:'name',l:'账户 / 项目标识',t:'text',req:1,full:1},
+    {k:'platform',l:'平台',t:'select',opt:PLATFORMS},{k:'owner',l:'归属',t:'select',opt:ACCOUNT_OWNERS},
+    {k:'market',l:'市场 / 语言',t:'text'},{k:'waNumber',l:'WhatsApp 号',t:'text'},
+    {k:'page',l:'FB 主页',t:'text',full:1},
+    {k:'bmId',l:'Business Manager ID',t:'text'},{k:'actId',l:'广告账户 ID',t:'text'},
+    {k:'dayCap',l:'日预算上限 (U)',t:'number'},{k:'status',l:'账号状态(健康)',t:'select',opt:ACCT_STATUS.map(x=>x[0])},
+    {k:'verified',l:'验证通过日期',t:'date'},{k:'access',l:'我方权限',t:'select',opt:['合作伙伴授权','被加为成员','无','未知']},
+    {k:'_prep',l:'发布前就绪项(逐项打勾,全绿再开投)',t:'bools',opt:[
+       ['waVerified','WhatsApp 号已连并验证到主页'],['waba','WABA 已验证'],
+       ['pixel','Pixel 已安装'],['capi','CAPI 已接(消息事件回传)'],
+       ['domain','域名已验证'],['pay','支付方式已绑'],['bmAuth','BM 资产已授权']],full:1},
+    {k:'note',l:'备注(谁办的、绑了什么卡、到期提醒)',t:'textarea',full:1}
   ],
   briefs:[
     {k:'project',l:'项目 / 站点',t:'text',req:1,full:1},{k:'vertical',l:'品类',t:'select',opt:VERTICALS},
     {k:'objective',l:'广告目标',t:'select',opt:OBJECTIVES},{k:'channel',l:'主渠道',t:'select',opt:CHANNELS},
+    {k:'optGoal',l:'优化目标(CTWA)',t:'select',opt:OPT_GOALS},{k:'placements',l:'版位',t:'select',opt:PLACEMENTS},
+    {k:'budgetType',l:'预算方式',t:'select',opt:BUDGET_TYPES},{k:'dayBudget',l:'日预算 (U)',t:'number'},
     {k:'market',l:'目标市场 / 语言',t:'text',full:1},{k:'audience',l:'受众定向',t:'textarea',full:1},
     {k:'interests',l:'兴趣词(逗号 / 换行分隔)',t:'textarea',full:1},{k:'pacing',l:'投放节奏',t:'textarea',full:1},
     {k:'welcome',l:'欢迎语',t:'textarea',full:1},{k:'copy',l:'文案(可多条)',t:'textarea',full:1},
-    {k:'creative',l:'素材方向(AI + 实拍)',t:'textarea',full:1},{k:'status',l:'状态',t:'select',opt:['草稿','在投','暂停']},
+    {k:'creative',l:'素材方向(AI + 实拍)',t:'textarea',full:1},{k:'script',l:'口播脚本(真人视频用)',t:'textarea',full:1},{k:'status',l:'状态',t:'select',opt:['草稿','在投','暂停']},
     {k:'note',l:'备注',t:'textarea',full:1}
   ]
 };
-const NEW_TITLES={clients:'新增客户',briefs:'新增投放配置',campaigns:'新增投放项目',payments:'记一笔收款',packages:'新增套餐'};
-const EDIT_TITLES={clients:'编辑客户',briefs:'编辑投放配置',campaigns:'编辑投放',payments:'编辑收款',packages:'编辑套餐'};
+const NEW_TITLES={creatives:'新增素材',dailies:'记一天数据',clients:'新增客户',briefs:'新增投放配置',accounts:'新增投放账户',campaigns:'新增投放项目',payments:'记一笔收款',packages:'新增套餐'};
+const EDIT_TITLES={creatives:'编辑素材',dailies:'编辑每日数据',clients:'编辑客户',briefs:'编辑投放配置',accounts:'编辑投放账户',campaigns:'编辑投放',payments:'编辑收款',packages:'编辑套餐'};
 function quickAdd(){if(current!=='overview'&&current!=='team')openForm(current);}
 function openForm(coll,id){
   editing={coll,id:id||null};
   const item=id?state[coll].find(x=>x.id===id):{};
   $('modalTitle').textContent=id?EDIT_TITLES[coll]:NEW_TITLES[coll];
   $('delBtn').style.display=(id&&isAdmin())?'block':'none';
+  $('aiBtn').style.display=(coll==='briefs')?'inline-flex':'none';
+  $('aiMsg').textContent='';
   $('modalBody').innerHTML=`<div class="fgrid">${SCHEMAS[coll].map(f=>renderField(f,item||{})).join('')}</div>`;
   $('overlay').classList.add('show');
 }
@@ -490,6 +1004,9 @@ function renderField(f,item){
   if(f.t==='text'||f.t==='number'||f.t==='date'){inner=`<input id="f_${f.k}" type="${f.t==='number'?'number':f.t==='date'?'date':'text'}" value="${esc(v!=null?v:'')}">`;}
   else if(f.t==='textarea'){inner=`<textarea id="f_${f.k}">${esc(v!=null?v:'')}</textarea>`;}
   else if(f.t==='select'){inner=`<select id="f_${f.k}">${f.opt.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;}
+  else if(f.t==='memberSel'){const opts=(state.members||[]).map(m=>`<option value="${m.id}" ${m.id===v?'selected':''}>${esc(m.name||m.email)}</option>`).join('');inner=`<select id="f_${f.k}"><option value="">—(没指定)</option>${opts}</select>`;}
+  else if(f.t==='creativeSel'){const opts=state.creatives.map(c=>`<option value="${c.id}" ${c.id===v?'selected':''}>${esc(c.name)}</option>`).join('');inner=`<select id="f_${f.k}"><option value="">—(不挂素材)</option>${opts}</select>`;}
+  else if(f.t==='campaignSel'){const opts=state.campaigns.map(c=>`<option value="${c.id}" ${c.id===v?'selected':''}>${esc(c.name)}</option>`).join('');inner=`<select id="f_${f.k}">${state.campaigns.length?opts:'<option value="">先去「投放项目」建一条</option>'}</select>`;}
   else if(f.t==='clientSel'){const opts=state.clients.map(c=>`<option value="${c.id}" ${c.id===v?'selected':''}>${esc(c.name)}</option>`).join('');inner=`<select id="f_${f.k}">${state.clients.length?opts:'<option value="">先去「客户」里建一个客户</option>'}</select>`;}
   else if(f.t==='checks'){const arr=Array.isArray(v)?v:[];inner=`<div class="chkrow" id="f_${f.k}">${f.opt.map(o=>`<label class="chkbox ${arr.includes(o)?'on':''}"><input type="checkbox" value="${o}" ${arr.includes(o)?'checked':''} onchange="this.parentElement.classList.toggle('on',this.checked)">${esc(o)}</label>`).join('')}</div>`;}
   else if(f.t==='bools'){inner=`<div class="chkrow">${f.opt.map(([key,lab])=>`<label class="chkbox ${item[key]?'on':''}"><input type="checkbox" id="f_${key}" ${item[key]?'checked':''} onchange="this.parentElement.classList.toggle('on',this.checked)">${esc(lab)}</label>`).join('')}</div>`;}
@@ -515,6 +1032,33 @@ async function deleteCurrent(){
   if(!confirm('确定删除?此操作不可撤销。'))return;
   state[coll]=state[coll].filter(x=>x.id!==id);render();closeModal();await recDelete(id);toast('已删除');
 }
+async function aiGenerate(){
+  const btn=$('aiBtn'), msg=$('aiMsg');
+  const fields={};
+  SCHEMAS.briefs.forEach(f=>{const e=$('f_'+f.k); if(e) fields[f.k]=e.value;});
+  if(!fields.project){msg.textContent='先填「项目 / 站点」';return;}
+  const product=prompt('这个项目卖什么 / 做什么服务?一两句话说清楚,AI 按这个写文案:', fields.note||'');
+  if(product===null) return;
+  btn.disabled=true; const old=btn.textContent; btn.textContent='生成中…';
+  msg.textContent='正在生成,大概半分钟到一分钟,别关窗口';
+  try{
+    const r=await fetch('/api/ai/brief',{
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({briefId:editing.id||undefined, fields, product})
+    });
+    const j=await r.json();
+    if(!r.ok){ msg.textContent='失败:'+(j.error||('HTTP '+r.status)); return; }
+    ['copy','welcome','interests','creative','script'].forEach(k=>{
+      const e=$('f_'+k); if(e&&j.fields[k]) e.value=j.fields[k];
+    });
+    msg.textContent='生成好了,检查后点保存(本次约 $'+j.usage.cost_usd+')';
+  }catch(e){
+    msg.textContent='出错:'+e.message;
+  }finally{
+    btn.disabled=false; btn.textContent=old;
+  }
+}
 function closeModal(){$('overlay').classList.remove('show');editing={coll:null,id:null};}
 
 /* ============ presets ============ */
@@ -534,11 +1078,11 @@ async function loadPresets(){
 function exportData(){
   const out={clients:state.clients,campaigns:state.campaigns,payments:state.payments,packages:state.packages,briefs:state.briefs};
   const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='操盘控制台备份_'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('已导出备份');
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='runadops-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('已导出备份');
 }
 let toastT;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2400);}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('overlay').classList.contains('show'))closeModal();else closeDetail();}});
 initApp();
 </script>
 </body>

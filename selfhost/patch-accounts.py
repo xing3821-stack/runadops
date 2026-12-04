@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# ⚠ 2026-12-04 已并入「投放中枢」模块,权威构建见 deployed/index.html。
+#   这里的「账号台账」(资产 + 健康状态→预警)已和发布就绪清单 + CTWA SOP 合并进线上版。
+#   本脚本保留作历史参考;它假定的基线里没有详情抽屉层,不再用于从零重建线上文件。
+#
 # More platforms, and an account ledger: which client holds which BM / ad account
 # / page / pixel / WhatsApp number, who owns it, and what state it is in.
 #
